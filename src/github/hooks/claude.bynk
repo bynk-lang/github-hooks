@@ -1,6 +1,6 @@
 context github.hooks
 
-consumes bynk { Method, Request, Response, Fetch, Logger, Clock, Secrets }
+consumes bynk { Method, Request, Response, Fetch, Logger, Clock, Secret, Secrets }
 consumes bynk.cloudflare { SqlValue }
 
 // The Claude capability (#88, step 1): one Messages API call at a time, for a
@@ -65,18 +65,18 @@ One POST to Anthropic's Messages API, answering Anthropic's response, or why
 it couldn't be reached. `beta` is an `anthropic-beta` header value, if any.
 ---
 capability AnthropicHttp {
-	fn post(apiKey: String, body: String, beta: Option[String]) -> Effect[Result[Response, String]]
+	fn post(apiKey: Secret, body: String, beta: Option[String]) -> Effect[Result[Response, String]]
 }
 
 provides AnthropicHttp = FetchAnthropic given Fetch {
 	fn post(
-		apiKey: String,
+		apiKey: Secret,
 		body: String,
 		beta: Option[String]
 	) -> Effect[Result[Response, String]] {
 		let base: Map[String, String] = Map
 			.empty()
-			.insert("x-api-key", apiKey)
+			.insert("x-api-key", apiKey.reveal())
 			.insert("anthropic-version", ANTHROPIC_VERSION)
 		let headers = match beta {
 			Some(b) => base.insert("anthropic-beta", b),
@@ -278,8 +278,8 @@ fn askClaude(a: ClaudeAsk)
 	given Deliveries, Logger, Clock, Secrets, AnthropicHttp
 {
 	let model = modelId(a.model)
-	let keySet <- readSetting("ANTHROPIC_API_KEY")
-	let Some(apiKey) = present(keySet) else {
+	let keySet <- readCredential("ANTHROPIC_API_KEY")
+	let Some(apiKey) = keySet else {
 		let _ <- Logger.warn(
 			"\(a.feature) for \(a.repo) asked Claude, but ANTHROPIC_API_KEY is not set"
 		)

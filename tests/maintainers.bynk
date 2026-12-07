@@ -7,7 +7,7 @@
 suite github.hooks
 
 consumes bynk.cloudflare { SqlStatement }
-consumes bynk { Response, Clock }
+consumes bynk { Response, Clock, Secret }
 
 env {
 	APP_CLIENT_ID = "Iv23liTestClient"
@@ -105,7 +105,11 @@ case "the sign-in settings name GitHub and the App's client ID" {
 }
 
 case "a maintainer's token is a standard HS256 JWT for their login, lasting a working day" {
-	let t <- sessionToken("test-signing-secret", "accuser", Instant.fromEpochMillis(1793880000000))
+	let t <- sessionToken(
+		Secret.of("test-signing-secret"),
+		"accuser",
+		Instant.fromEpochMillis(1793880000000)
+	)
 	expect t == accuserToken()
 }
 
@@ -120,10 +124,10 @@ case "a member who signs in with GitHub gets a token for their login" {
 	// The token's subject carries accuser's session version, 0 before they first sign out.
 	expect r == Ok(SignedIn { token: accuserSessionToken(), expires_in: 28800, login: "accuser" })
 	expect GitHubSignIn.exchange called once with clientId == "Iv23liTestClient"
-	expect GitHubSignIn.exchange called once with clientSecret == "test-client-secret"
+	expect GitHubSignIn.exchange called once with clientSecret.matches("test-client-secret")
 	expect GitHubSignIn.user called once with token == "ghu_user"
 	expect GitHubSignIn.revoke called once with token == "ghu_user"
-	expect GitHubSignIn.revoke called once with clientSecret == "test-client-secret"
+	expect GitHubSignIn.revoke called once with clientSecret.matches("test-client-secret")
 	expect AppAuth.token called once with installation == 42
 	expect GitHubHttp.get called once with url == "https://api.github.com/orgs/bynk-lang/memberships/accuser"
 }

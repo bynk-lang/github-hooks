@@ -1,6 +1,6 @@
 context github.hooks
 
-consumes bynk { Logger, Clock, Secrets }
+consumes bynk { Logger, Clock, Secret, Secrets }
 
 // A conversation with Claude that uses tools (#129, step 1): the Claude
 // capability's single call (`askClaude`) grown into a loop, for the review
@@ -192,8 +192,8 @@ fn converse[I: Codable](a: AgentAsk, run: ToolCall[I] -> Effect[ToolResult])
 	-> Effect[AgentRun[I]]
 	given Deliveries, Logger, Clock, Secrets, AnthropicHttp
 {
-	let keySet <- readSetting("ANTHROPIC_API_KEY")
-	let Some(apiKey) = present(keySet) else {
+	let keySet <- readCredential("ANTHROPIC_API_KEY")
+	let Some(apiKey) = keySet else {
 		let _ <- Logger.warn(
 			"\(a.feature) for \(a.repo) asked Claude, but ANTHROPIC_API_KEY is not set"
 		)
@@ -220,7 +220,7 @@ told once to finish with `a.finish`.
 ---
 fn agentTurn[I: Codable](
 	a: AgentAsk,
-	apiKey: String,
+	apiKey: Secret,
 	run: ToolCall[I] -> Effect[ToolResult],
 	messages: List[String],
 	turns: Int,

@@ -16,6 +16,11 @@ All notable changes to github-hooks. The format follows
 
 ### Security
 
+- The App's private key, client secret, session signing secret and Anthropic
+  key stay `Secret` values until they are used (#153), so none can be logged,
+  stored or posted by accident. The private key is imported without ever being
+  text. Installation tokens and the App's JWT are made while running, and
+  Bynk can't yet make a `Secret` from those.
 - The HTML pages now send `Content-Security-Policy: frame-ancestors 'none'`,
   so no site can show them in a frame, and
   `Referrer-Policy: strict-origin-when-cross-origin` (#147). Both are Bynk's

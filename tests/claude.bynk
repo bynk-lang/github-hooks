@@ -72,7 +72,7 @@ case "an answer is the text block, recorded with its usage and a cache hit" {
 	let a <- askClaude(asking("bynk-lang/bynk", Haiku))
 	expect a.outcome == Answered("{\"labels\":[\"bug\"]}")
 	expect a.call is Some(_)
-	expect AnthropicHttp.post called once with apiKey == "test-anthropic-key"
+	expect AnthropicHttp.post called once with apiKey.matches("test-anthropic-key")
 	expect AnthropicHttp.post called once with beta == None
 	let row <- Deliveries.firstAs[CallRow](LATEST_CALL, [])
 	expect row == Ok(Some(CallRow {
