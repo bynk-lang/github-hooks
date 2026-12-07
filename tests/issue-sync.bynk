@@ -272,6 +272,7 @@ case "a repair GitHub refuses is counted as failed, and fails the run once the r
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:open:stale-label 10:open:-")
 	expect Logger.info called once with msg == "issue sync: bynk-lang/bynk has 1 open, 0 repaired, 1 failed"
+	expect Logger.error called once with msg.startsWith("bynk-lang/bynk: ")
 }
 
 case "an issue GitHub still has open, though the listing missed it, is saved but not counted as repaired" {

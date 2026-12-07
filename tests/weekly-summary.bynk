@@ -394,6 +394,7 @@ case "a cap reached asks nothing, and fails the run" {
 	expect seeded is Ok(_)
 	let ran <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(MONDAY))
 	expect ran == Err("weekly summary: bynk-lang/github-hooks: the repository daily cap on Claude calls is reached")
+	expect Logger.error called with msg == "the nudges run failed: weekly summary: bynk-lang/github-hooks: the repository daily cap on Claude calls is reached"
 	expect AnthropicHttp.post never called
 }
 

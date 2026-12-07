@@ -5,8 +5,9 @@ consumes bynk { Logger, Secrets }
 
 ---
 The text of one of the Worker's secrets, if it is set. Most are settings (a
-list of repositories, a cap) rather than credentials, and the credentials are
-needed as text too (a signing key, a form field, a header).
+list of repositories, a cap). `APP_PRIVATE_KEY`, `APP_CLIENT_SECRET`,
+`MAINTAINER_TOKEN_SECRET` and `ANTHROPIC_API_KEY` are credentials: what this
+returns for one of those must never be logged, stored or posted.
 ---
 fn readSetting(name: String) -> Effect[Option[String]] given Secrets {
 	let secret <- Secrets.get(name)

@@ -358,6 +358,7 @@ case "a repair GitHub still calls open isn't counted as repaired, and a failed o
 	expect held is Ok(_)
 	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Err("bynk-lang/bynk: GitHub refused bynk-lang/bynk#6: 500 Server Error")
+	expect Logger.error called once with msg == "bynk-lang/bynk: GitHub refused bynk-lang/bynk#6: 500 Server Error"
 	expect Logger.info called once with msg == "pull request sync: bynk-lang/bynk has 0 open, 0 repaired, 1 failed"
 }
 
@@ -374,6 +375,7 @@ case "repairs go oldest first" {
 	// #7 has waited longer, so it is tried first (and here fails); #3 is still repaired.
 	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Err("bynk-lang/bynk: GitHub refused bynk-lang/bynk#7: 500 Server Error")
+	expect Logger.error called once with msg == "bynk-lang/bynk: GitHub refused bynk-lang/bynk#7: 500 Server Error"
 	let rows <- Deliveries.first(
 		"SELECT group_concat(number || ':' || state, ' ') AS rows FROM (SELECT * FROM pull_requests ORDER BY number)",
 		[]

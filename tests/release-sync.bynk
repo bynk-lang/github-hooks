@@ -150,6 +150,16 @@ case "a release already matched isn't compared again" {
 	expect Logger.info called with msg == "release sync: bynk-lang/bynk has 2 releases, 0 matched"
 }
 
+case "a comparison GitHub refuses fails the run, and the log says why" {
+	stub AppAuth.token(_) returns Ok("ghs_test")
+	stub GitHubHttp.get(_, _) returns each [ok(listing), Ok(Response { status: 500, headers: Map.empty(), body: "{\"message\": \"Server Error\"}" })]
+	let seeded <- Deliveries.batch(repositories().concat(recorded()))
+	expect seeded is Ok(_)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
+	expect r is Err(_)
+	expect Logger.error called with msg.startsWith("bynk-lang/bynk: v0.510.2: ")
+}
+
 case "before any pull request is recorded, releases are recorded but none is matched" {
 	stub AppAuth.token(_) returns Ok("ghs_test")
 	stub GitHubHttp.get(_, _) returns ok(listing)

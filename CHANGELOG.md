@@ -14,6 +14,13 @@ All notable changes to github-hooks. The format follows
   the new formatting. Three compiler bugs that stop the generated TypeScript
   type-checking are worked around.
 
+### Security
+
+- The HTML pages now send `Content-Security-Policy: frame-ancestors 'none'`,
+  so no site can show them in a frame, and
+  `Referrer-Policy: strict-origin-when-cross-origin` (#147). Both are Bynk's
+  defaults.
+
 ### Fixed
 
 - A failed sync or nudges run logs why (#147). Bynk no longer writes a cron
