@@ -102,16 +102,16 @@ service api from http {
 			BadRequest("the redirect URI must be this service's /maintainers/callback")
 		}
 		let idSet <- readSetting("APP_CLIENT_ID")
-		let secretSet <- readSetting("APP_CLIENT_SECRET")
-		let signingSet <- readSetting("MAINTAINER_TOKEN_SECRET")
+		let secretSet <- readCredential("APP_CLIENT_SECRET")
+		let signingSet <- readCredential("MAINTAINER_TOKEN_SECRET")
 		let Some(clientId) = present(idSet) else {
 			ServiceUnavailable("maintainer sign-in isn't configured")
 		}
-		let Some(clientSecret) = present(secretSet) else {
+		let Some(clientSecret) = secretSet else {
 			let _ <- Logger.error("APP_CLIENT_SECRET is not set, so no maintainer can sign in")
 			ServiceUnavailable("maintainer sign-in isn't configured")
 		}
-		let Some(signing) = present(signingSet) else {
+		let Some(signing) = signingSet else {
 			let _ <- Logger.error(
 				"MAINTAINER_TOKEN_SECRET is not set, so no maintainer can sign in"
 			)

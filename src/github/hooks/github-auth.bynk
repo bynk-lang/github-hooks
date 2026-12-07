@@ -1,6 +1,6 @@
 context github.hooks
 
-consumes bynk { Method, Request, Response, Fetch, Secrets, Clock }
+consumes bynk { Method, Request, Response, Fetch, Secret, Secrets, Clock }
 consumes bynk.crypto { Signature, Crypto }
 
 ---
@@ -13,17 +13,17 @@ and never kept.
 capability GitHubSignIn {
 	fn exchange(
 		clientId: String,
-		clientSecret: String,
+		clientSecret: Secret,
 		r: TokenRequest
 	) -> Effect[Result[GitHubTokenReply, String]]
 	fn user(token: String) -> Effect[Result[GitHubUser, String]]
-	fn revoke(clientId: String, clientSecret: String, token: String) -> Effect[Result[(), String]]
+	fn revoke(clientId: String, clientSecret: Secret, token: String) -> Effect[Result[(), String]]
 }
 
 provides GitHubSignIn = GitHubOAuth given Fetch {
 	fn exchange(
 		clientId: String,
-		clientSecret: String,
+		clientSecret: Secret,
 		r: TokenRequest
 	) -> Effect[Result[GitHubTokenReply, String]] {
 		let sent <- Fetch.send(Request {
@@ -35,7 +35,7 @@ provides GitHubSignIn = GitHubOAuth given Fetch {
 				.empty()
 				.insert("accept", "application/json")
 				.insert("user-agent", "bynk-lang-github-hooks"),
-			body: Some(tokenForm(clientId, clientSecret, r)),
+			body: Some(tokenForm(clientId, clientSecret.reveal(), r)),
 		})
 		let Ok(res) = sent else match {
 			Err(_) => Effect.pure(Err("GitHub could not be reached to finish a sign-in")),
@@ -68,13 +68,13 @@ provides GitHubSignIn = GitHubOAuth given Fetch {
 
 	// GitHub's `DELETE /applications/{client_id}/token`, authenticated as the
 	// App with its client ID and secret.
-	fn revoke(clientId: String, clientSecret: String, token: String) -> Effect[Result[(), String]] {
-		let basic = Bytes.fromUtf8("\(clientId):\(clientSecret)").toBase64()
+	fn revoke(clientId: String, clientSecret: Secret, token: String) -> Effect[Result[(), String]] {
 		let sent <- Fetch.send(Request {
 			method: Delete,
 			url: "https://api.github.com/applications/\(clientId)/token",
 			contentType: Some("application/json"),
-			headers: apiHeaders().insert("authorization", "Basic \(basic)"),
+			authorization: Some(clientSecret.basic(clientId)),
+			headers: apiHeaders(),
 			body: Some(Json.encode(RevokedToken { access_token: token })),
 		})
 		let Ok(res) = sent else match {
@@ -117,15 +117,13 @@ provides AppAuth = GitHubAppAuth given Secrets, Clock, Crypto, Fetch, Tokens {
 				let Some(clientId) = present(clientIdSet) else {
 					Effect.pure(Err("APP_CLIENT_ID is not set"))
 				}
-				let keySet <- readSetting("APP_PRIVATE_KEY")
-				let Some(stored) = present(keySet) else {
-					Effect.pure(Err("APP_PRIVATE_KEY is not set"))
-				}
-				let Some(der) = pkcs8(stored) else {
-					Effect.pure(Err("APP_PRIVATE_KEY is not base64"))
-				}
-				let Ok(signingKey) <- Crypto.importSigningKey(RsaPkcs1Sha256, der) else match {
-					Err(_) => Effect.pure(Err("APP_PRIVATE_KEY is not an RSA PKCS#8 key")),
+				let keySet <- readCredential("APP_PRIVATE_KEY")
+				let Some(stored) = keySet else { Effect.pure(Err("APP_PRIVATE_KEY is not set")) }
+				let Ok(signingKey) <- Crypto.importSigningKeyFromSecret(
+					RsaPkcs1Sha256,
+					stored
+				) else match {
+					Err(_) => Effect.pure(Err("APP_PRIVATE_KEY is not the base64 of an RSA PKCS#8 key")),
 				}
 				let now <- Clock.now()
 				let input = jwtSigningInput(clientId, now)

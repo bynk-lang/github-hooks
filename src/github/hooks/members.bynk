@@ -2,7 +2,7 @@ context github.hooks
 
 consumes bynk.cloudflare { SqlValue }
 consumes bynk.crypto { Digest, Crypto }
-consumes bynk { Clock }
+consumes bynk { Clock, Secret }
 
 // Whether `login` belongs to `org`, from an answer GitHub gave in the last
 // `MEMBER_RECHECK`, or else from GitHub (and then kept).
@@ -100,9 +100,9 @@ fn maintainerMember(login: String, fresh: Bool)
 // A maintainer's token (#53): an HS256 JWT for `login`, issued at `now`,
 // signed with `secret` (`MAINTAINER_TOKEN_SECRET`), as the `Maintainer`
 // actor verifies it.
-fn sessionToken(secret: String, login: String, now: Instant) -> Effect[String] given Crypto {
+fn sessionToken(secret: Secret, login: String, now: Instant) -> Effect[String] given Crypto {
 	let input = sessionSigningInput(login, now)
-	let mac <- Crypto.hmac(Sha256, Bytes.fromUtf8(secret), Bytes.fromUtf8(input))
+	let mac <- Crypto.hmac(Sha256, Bytes.fromUtf8(secret.reveal()), Bytes.fromUtf8(input))
 	Effect.pure("\(input).\(mac.toBase64Url())")
 }
 

@@ -1,17 +1,26 @@
 context github.hooks
 
 consumes bynk.cloudflare { SqlError, SqlValue }
-consumes bynk { Logger, Secrets }
+consumes bynk { Logger, Secret, Secrets }
 
 ---
-The text of one of the Worker's secrets, if it is set. Most are settings (a
-list of repositories, a cap). `APP_PRIVATE_KEY`, `APP_CLIENT_SECRET`,
-`MAINTAINER_TOKEN_SECRET` and `ANTHROPIC_API_KEY` are credentials: what this
-returns for one of those must never be logged, stored or posted.
+The text of one of the Worker's secrets that is a setting rather than a
+credential (a list of repositories, a cap, the App's client ID), if it is set.
+A credential is read with `readCredential`, so it stays a `Secret`.
 ---
 fn readSetting(name: String) -> Effect[Option[String]] given Secrets {
 	let secret <- Secrets.get(name)
 	Effect.pure(secret.map((s) => s.reveal()))
+}
+
+---
+One of the Worker's credentials, still a `Secret`, so it can't be logged,
+stored or sent by accident; `reveal` it only where its text has to leave. A
+blank value counts as unset.
+---
+fn readCredential(name: String) -> Effect[Option[Secret]] given Secrets {
+	let secret <- Secrets.get(name)
+	Effect.pure(secret.filter((s) => s.reveal().trim() != ""))
 }
 
 // `DASHBOARD_EXCLUDE` for SQL, as `allows` reads it (names compared trimmed and

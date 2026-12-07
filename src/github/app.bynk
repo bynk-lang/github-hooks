@@ -31,15 +31,6 @@ fn base64Url(text: String) -> String {
 }
 
 ---
-The App's private key, from the base64 of its PKCS#8 DER form, as
-`openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0` writes it. Whitespace
-is tolerated, so a value pasted with line breaks still reads.
----
-fn pkcs8(stored: String) -> Option[Bytes] {
-	Bytes.fromBase64(stored.replaceRegex(r"\s+", ""))
-}
-
----
 An installation token, as `POST /app/installations/{id}/access_tokens`
 answers. Everything else in the response is ignored.
 ---

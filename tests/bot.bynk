@@ -1,8 +1,9 @@
 // TEST-ONLY KEY: APP_PRIVATE_KEY below (and the public key in the JWT case)
 // was generated for these tests with `openssl genpkey`, has never belonged to
-// any GitHub App, and grants nothing. The same key is in tests/app.bynk; rotate
-// both together. It stays inline: an `env` value must be a `String` literal,
-// so the suite cannot read it from a fixture.
+// any GitHub App, and grants nothing. It is in this file twice, on one line as
+// the deploy requires and with a line break as a pasted key may have; rotate
+// both together. They stay inline: an `env` value must be a `String` literal,
+// so the suite cannot read them from a fixture.
 //
 // Phase 3 end to end, through the webhook: the delivery is recorded, then the
 // bot reacts. Signing is real (with that test key), D1 is
@@ -10,7 +11,7 @@
 // double, and Fetch is stubbed: first the token exchange, then the comment.
 suite github.hooks
 
-consumes bynk { Response, Fetch }
+consumes bynk { Response, Fetch, Secret }
 consumes bynk.crypto { Signature, Crypto }
 
 env {
@@ -335,4 +336,60 @@ case "without the App's credentials, nothing is sent and the failure is recorded
 	expect Fetch.send never called
 	let row <- Deliveries.first("SELECT status FROM actions WHERE delivery = 'w-6'", [])
 	expect row == Ok(Some("{\"status\":\"failed\"}"))
+}
+
+case "a key stored with a line break still signs" {
+	env {
+		APP_PRIVATE_KEY = "MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCjTkIscmyAn4Iq\ncxYPwZw2YKl/4dAtECW0Hni9+F7y9WWfFiuznUq0QxKoGde0NaUwt7MQQVUss3KEXwS6n1WZ/KKvGrv49iFSoEcs4d9q5iMMTc+d59eoXOGVaeR0HQVmDUOMCNQkZNTrFe0ZqZ54bsH2mL2+TffuPGQHEcwObzp9RxRRw91AR0Sob4GvU1DuZ6j/1jMu/gXCWa9pxB767lYyILc2rulLDZ/VvrIUur5sjCgVmEJyHIc36hnv6K2yrERZgp8p4XINBvhLgu9GZhMowsfJmvAsW6h5sghX5yee7miNzMIewG3HMsLLw0dXhgvvrj66rn1fszhMVYDdAgMBAAECggEAMRjstT87ltoeANQz/E25wPGD1FJYS8wQgdwtcfPz2/jichdw0SIHnTWTLN4EJ4Z/YSvBlrAFwxg6ZEjK+66+xjqZ0KppfDrHnvdYHsrT6GhDfkYAlxlmkZRHMCwzhqNZBasUNUxMN5rnFryzWaVQ4yVthE28sjPvx/z5F9UGdAoK4ZufXEju3Y+fhbmjTZv0eJUzelwy6x93bHX8SYVKnK//DV9bAA3jOuUfgnfmER7YP6/ZjVn+sX4j9alKklnFr/D3Luce1R4DjkAryUkn4K+zZ1ZBT34ICDg8My2w3twHOXfcdopKZrxoheXeLJ60zl03bMElG6myE66nbixZQwKBgQDRQTE46uTS3H1rITBzucQovsa2sIfJJyVwD8xGyFn4VtYoQOhgbMhltqlERzw3LEGLmr7Bag1QbfNSAUMgzzasEgI8nnoqM3XF2ynEiZENnjobIAhVZz/CtKUOJz6YQHKTJ5Bweqr2ZS9JW91jxctDjiB7HmrKSxFjFvsINllZIwKBgQDHyVj4hqdkKY/tdFcIM0VRo3SkEu8OySvQmbYwdp9Y9IYZseotVj+Fz4r1vs+Y6g9HJWVDG0+lgL4pjiDVmPn8Jf+4rBgVfWB71t4KKzY2yV3q9oldg80cCpC6+uojRAB7vCEeeB0jglZ71gsSbO4q13KtkGChrBp1dG/HTXxd/wKBgG20pxC3HYZrMJnUyakycGQIOPgYrufHzTnmHmvRqFGpfReXh/zdq2agEDgKvMgUPLzrQSz348kSC+onXUE7QeeOfXu4fkXXutwjXc97a//ev4nvDk9wFR6IRKyZ6Jg72ZXKvVArD6ykOdlU/0nKrhlZzy+dL9Gk75Wqu6t/ivJPAoGAdppngRKfKO0rjnH0gN+/FRoOUqES3ho7Mpkt+VNSgcKYIYTnWobLKyrsebsPDt5Ut43Rsaby/3OQcKb5gxRPw4rjZsRzf75wmtQR+MNyac/dO3GkVqm6CB2VkgsHGGx0RQCIQMhZtAzaPqXw6L1WHoTMhZEibJf5FSVMfmrXnA0CgYBShL5u8hG78qE3HAHnZXbVweGygCWNhMaYs862y3SsTOlvFiTXzRpcfyT7WHIi9pAJC0W0SwOlFRF5q9EsK3ygq0V+QUpdfPjwEdG5rY2EMKbKCYmynw4VxZjAl9rmsA+4qDMh7f25Wi2Bx4wSXt6nSoyDG6bhrmo7noxmGGTKdA=="
+	}
+	stub Fetch.send(_) returns each [Ok(Response { status: 201, headers: Map.empty(), body: "{\"token\": \"ghs_test\"}" }), Ok(Response { status: 201, headers: Map.empty(), body: "{}" })]
+	let h = RequestHeaders.of(["X-GitHub-Event: issues", "X-GitHub-Delivery: w-broken"])
+	let _ <- api.POST(
+		"/github",
+		h,
+		Bytes.fromUtf8(
+			"{\"action\": \"opened\", \"repository\": {\"full_name\": \"bynk-lang/github-hooks-sandbox\"}, \"installation\": {\"id\": 42}, \"issue\": {\"number\": 8, \"user\": {\"login\": \"newcomer\"}, \"author_association\": \"FIRST_TIMER\"}}"
+		)
+	) by GitHub
+	expect Fetch.send called 2 times
+	expect Logger.info called with msg == "welcomed newcomer on bynk-lang/github-hooks-sandbox#8"
+}
+
+--- `bm90IGEga2V5` is base64, but of the words "not a key".
+case "a key that won't import sends nothing, and the failure is recorded with why" {
+	env {
+		APP_PRIVATE_KEY = "bm90IGEga2V5"
+	}
+	let h = RequestHeaders.of(["X-GitHub-Event: issues", "X-GitHub-Delivery: w-badkey"])
+	let _ <- api.POST(
+		"/github",
+		h,
+		Bytes.fromUtf8(
+			"{\"action\": \"opened\", \"repository\": {\"full_name\": \"bynk-lang/github-hooks-sandbox\"}, \"installation\": {\"id\": 42}, \"issue\": {\"number\": 9, \"user\": {\"login\": \"newcomer\"}, \"author_association\": \"FIRST_TIMER\"}}"
+		)
+	) by GitHub
+	expect Fetch.send never called
+	let row <- Deliveries.first(
+		"SELECT status, detail FROM actions WHERE delivery = 'w-badkey'",
+		[]
+	)
+	expect row == Ok(Some("{\"status\":\"failed\",\"detail\":\"APP_PRIVATE_KEY is not the base64 of an RSA PKCS#8 key\"}"))
+}
+
+--- The provider itself, which the sign-in suites stub: the client secret goes in the form, then as Basic.
+case "a sign-in's requests carry the client secret, and the revocation as Basic" {
+	stub Fetch.send(_) returns each [Ok(Response { status: 200, headers: Map.empty(), body: "{\"access_token\": \"ghu_user\"}" }), Ok(Response { status: 204, headers: Map.empty(), body: "" })]
+	let _ <- GitHubSignIn.exchange("Iv1.testclient", Secret.of("test-client-secret"), TokenRequest {
+		code: "c",
+		redirect_uri: "https://example.test/maintainers/callback",
+		code_verifier: "v",
+	})
+	let revoked <- GitHubSignIn.revoke(
+		"Iv1.testclient",
+		Secret.of("test-client-secret"),
+		"ghu_user"
+	)
+	expect revoked == Ok(())
+	expect Fetch.send called once with req.body.getOrElse("").contains("client_secret=test-client-secret")
+	expect Fetch.send called once with req.url == "https://api.github.com/applications/Iv1.testclient/token" && req.authorization.isSome()
 }
