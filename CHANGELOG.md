@@ -23,6 +23,9 @@ All notable changes to github-hooks. The format follows
 
 ### Fixed
 
+- Nudges and the weekly summary run Monday to Friday, as documented (#152).
+  The schedule numbered its days, and Cloudflare counts Sunday as 1, so they
+  ran Sunday to Thursday.
 - A failed sync or nudges run logs why (#147). Bynk no longer writes a cron
   handler's error text to the log, so the handlers log it themselves.
 - Pull request reviews (#129) no longer lose a long review to the turn limit.

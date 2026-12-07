@@ -25,7 +25,7 @@ proposes the weekly summary (`runWeeklySummaries`), for the week before the
 latest Monday, so a Monday that fails is tried again the next weekday.
 ---
 service nudges from cron {
-	on schedule("43 7 * * 1-5") (at: Instant)
+	on schedule("43 7 * * MON-FRI") (at: Instant)
 		-> Effect[Result[(), String]]
 		given Deliveries, Logger, Tokens, Clock, Secrets, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed
 	{
