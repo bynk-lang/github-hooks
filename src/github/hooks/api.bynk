@@ -60,8 +60,12 @@ service api from http {
 	// The page's sign-in settings (#53), all public: where to send the
 	// browser, and the GitHub App's client ID. Unavailable until the App's
 	// client ID is set.
-	on GET("/maintainers/config") () -> Effect[HttpResult[SignInConfig]] by v: Visitor given Secrets {
-		let set <- Secrets.get("APP_CLIENT_ID")
+	on GET("/maintainers/config") ()
+		-> Effect[HttpResult[SignInConfig]]
+		by v: Visitor
+		given Secrets
+	{
+		let set <- readSetting("APP_CLIENT_ID")
 		let Some(clientId) = present(set) else {
 			ServiceUnavailable("maintainer sign-in isn't configured")
 		}
@@ -85,7 +89,11 @@ service api from http {
 	// only good with the PKCE verifier the page kept, and the redirect URI
 	// must be the callback on the origin this request came to. Limited per
 	// address like the metrics routes.
-	on POST("/maintainers/token") (body: TokenRequest, headers: RequestHeaders) -> Effect[HttpResult[SignedIn]] by v: Visitor given Secrets, Logger, MetricsLimit, GitHubSignIn, Deliveries, GitHubApi, Clock, Crypto {
+	on POST("/maintainers/token") (body: TokenRequest, headers: RequestHeaders)
+		-> Effect[HttpResult[SignedIn]]
+		by v: Visitor
+		given Secrets, Logger, MetricsLimit, GitHubSignIn, Deliveries, GitHubApi, Clock, Crypto
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many sign-in attempts; try again in a minute")
@@ -93,9 +101,9 @@ service api from http {
 		let true = isOwnCallback(body.redirect_uri, headers.get("Host").getOrElse("")) else {
 			BadRequest("the redirect URI must be this service's /maintainers/callback")
 		}
-		let idSet <- Secrets.get("APP_CLIENT_ID")
-		let secretSet <- Secrets.get("APP_CLIENT_SECRET")
-		let signingSet <- Secrets.get("MAINTAINER_TOKEN_SECRET")
+		let idSet <- readSetting("APP_CLIENT_ID")
+		let secretSet <- readSetting("APP_CLIENT_SECRET")
+		let signingSet <- readSetting("MAINTAINER_TOKEN_SECRET")
 		let Some(clientId) = present(idSet) else {
 			ServiceUnavailable("maintainer sign-in isn't configured")
 		}
@@ -166,7 +174,11 @@ service api from http {
 	// Who is signed in (#53): their GitHub login, the token's subject, if
 	// they still belong to the organisation (an answer kept a day; only a
 	// miss looks for an installation to ask with).
-	on GET("/maintainers/me") () -> Effect[HttpResult[Me]] by m: Maintainer given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit {
+	on GET("/maintainers/me") ()
+		-> Effect[HttpResult[Me]]
+		by m: Maintainer
+		given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit
+	{
 		forMaintainer("\(m.identity)", (login) => Effect.pure(Ok(Me { login: login })))
 	}
 
@@ -174,7 +186,11 @@ service api from http {
 	// the next version, so every token issued before now is refused, on every
 	// device, though it hasn't expired. Needs only a valid token, not one that
 	// is still current or a membership: ending a session is always allowed.
-	on POST("/maintainers/signout") () -> Effect[HttpResult[Me]] by m: Maintainer given Deliveries, Logger, Clock, LiveFeed {
+	on POST("/maintainers/signout") ()
+		-> Effect[HttpResult[Me]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, LiveFeed
+	{
 		let login = sessionOf("\(m.identity)").login
 		let now <- Clock.now()
 		let Ok(_) <- Deliveries.run(
@@ -198,7 +214,11 @@ service api from http {
 	// (#68): past every check a maintainer route makes, the board expects the
 	// page's client id for `LIVE_EXPECT_MS`, and the page then opens
 	// `/live?board=maintainers&client=<id>`. Never cached.
-	on POST("/maintainers/live") (body: LiveRequest) -> Effect[HttpResult[LiveExpected]] by m: Maintainer given Deliveries, Logger, Clock, GitHubApi, MaintainerLimit, LiveFeed {
+	on POST("/maintainers/live") (body: LiveRequest)
+		-> Effect[HttpResult[LiveExpected]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, GitHubApi, MaintainerLimit, LiveFeed
+	{
 		forMaintainer("\(m.identity)", (login) => {
 			let _ <- LiveFeed.awaitSocket(body.client, login)
 			let r: HttpResult[LiveExpected] = Ok(LiveExpected {
@@ -214,7 +234,11 @@ service api from http {
 	// private repositories and those `DASHBOARD_EXCLUDE` names. Never
 	// `@cache`d, so they're sent `no-store` and can't be kept at the edge for
 	// the public. Limited per login (`MaintainerLimit`), not per address.
-	on GET("/maintainers/metrics/ci") (query: CiQuery) -> Effect[HttpResult[CiMetrics]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/ci") (query: CiQuery)
+		-> Effect[HttpResult[CiMetrics]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/ci",
 			Json.encode(query),
@@ -222,7 +246,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/ci/now") (query: NowQuery) -> Effect[HttpResult[CiNow]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/ci/now") (query: NowQuery)
+		-> Effect[HttpResult[CiNow]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/ci/now",
 			Json.encode(query),
@@ -230,7 +258,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/ci/history") (query: CiQuery) -> Effect[HttpResult[CiHistory]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/ci/history") (query: CiQuery)
+		-> Effect[HttpResult[CiHistory]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/ci/history",
 			Json.encode(query),
@@ -238,7 +270,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/prs") (query: PrQuery) -> Effect[HttpResult[PrMetrics]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/prs") (query: PrQuery)
+		-> Effect[HttpResult[PrMetrics]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/prs",
 			Json.encode(query),
@@ -246,7 +282,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/prs/open") (query: NowQuery) -> Effect[HttpResult[PrsOpen]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/prs/open") (query: NowQuery)
+		-> Effect[HttpResult[PrsOpen]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/prs/open",
 			Json.encode(query),
@@ -254,7 +294,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/issues") (query: IssueQuery) -> Effect[HttpResult[IssueMetrics]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/issues") (query: IssueQuery)
+		-> Effect[HttpResult[IssueMetrics]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/issues",
 			Json.encode(query),
@@ -262,7 +306,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/issues/open") (query: NowQuery) -> Effect[HttpResult[IssuesOpen]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/issues/open") (query: NowQuery)
+		-> Effect[HttpResult[IssuesOpen]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/issues/open",
 			Json.encode(query),
@@ -270,7 +318,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/releases") (query: ReleaseQuery) -> Effect[HttpResult[ReleaseMetrics]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/releases") (query: ReleaseQuery)
+		-> Effect[HttpResult[ReleaseMetrics]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/releases",
 			Json.encode(query),
@@ -278,7 +330,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/releases/recent") (query: NowQuery) -> Effect[HttpResult[ReleasesRecent]] by m: Maintainer given Deliveries, Logger, Secrets, GitHubApi, Clock, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/releases/recent") (query: NowQuery)
+		-> Effect[HttpResult[ReleasesRecent]]
+		by m: Maintainer
+		given Deliveries, Logger, Secrets, GitHubApi, Clock, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/releases/recent",
 			Json.encode(query),
@@ -286,7 +342,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/runners") (query: RunnerQuery) -> Effect[HttpResult[RunnerMetrics]] by m: Maintainer given Deliveries, Logger, Secrets, GitHubApi, Clock, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/runners") (query: RunnerQuery)
+		-> Effect[HttpResult[RunnerMetrics]]
+		by m: Maintainer
+		given Deliveries, Logger, Secrets, GitHubApi, Clock, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/runners",
 			Json.encode(query),
@@ -294,7 +354,11 @@ service api from http {
 		))
 	}
 
-	on GET("/maintainers/metrics/runners/now") (query: NowQuery) -> Effect[HttpResult[RunnersNow]] by m: Maintainer given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens {
+	on GET("/maintainers/metrics/runners/now") (query: NowQuery)
+		-> Effect[HttpResult[RunnersNow]]
+		by m: Maintainer
+		given Deliveries, Logger, Clock, Secrets, GitHubApi, MaintainerLimit, Tokens
+	{
 		forMaintainer("\(m.identity)", (login) => sharedFigures(
 			"/metrics/runners/now",
 			Json.encode(query),
@@ -309,7 +373,11 @@ service api from http {
 	// today's Claude calls against the caps. It's theirs alone, so it isn't
 	// shared (`sharedFigures`), but it shares their per-login limit, and every
 	// list reads by an index.
-	on GET("/maintainers/mine") () -> Effect[HttpResult[Mine]] by m: Maintainer given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, Secrets {
+	on GET("/maintainers/mine") ()
+		-> Effect[HttpResult[Mine]]
+		by m: Maintainer
+		given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, Secrets
+	{
 		forMaintainer("\(m.identity)", (login) => mine(login))
 	}
 
@@ -319,7 +387,11 @@ service api from http {
 	// Every outcome, GitHub's refusals included, is kept in
 	// `maintainer_actions`. Limited per login (`ActionLimit`) besides the
 	// maintainer routes' own limit, and confirmed in the page before it's sent.
-	on POST("/maintainers/actions/rerun") (body: RerunRequest) -> Effect[HttpResult[RerunDone]] by m: Maintainer given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, ActionLimit, AppAuth, GitHubHttp {
+	on POST("/maintainers/actions/rerun") (body: RerunRequest)
+		-> Effect[HttpResult[RerunDone]]
+		by m: Maintainer
+		given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, ActionLimit, AppAuth, GitHubHttp
+	{
 		forMaintainer("\(m.identity)", (login) => rerunFailedJobs(login, body))
 	}
 
@@ -327,11 +399,19 @@ service api from http {
 	// once, then its action is asked of GitHub as the App. Declining asks
 	// nothing of GitHub. Both are audited in `maintainer_actions`, limited per
 	// login (`ActionLimit`), and heard by every open maintainer's page.
-	on POST("/maintainers/proposals/approve") (body: ProposalDecision) -> Effect[HttpResult[ProposalDecided]] by m: Maintainer given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, ActionLimit, AppAuth, GitHubHttp, LiveFeed {
+	on POST("/maintainers/proposals/approve") (body: ProposalDecision)
+		-> Effect[HttpResult[ProposalDecided]]
+		by m: Maintainer
+		given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, ActionLimit, AppAuth, GitHubHttp, LiveFeed
+	{
 		forMaintainer("\(m.identity)", (login) => approveProposal(login, body.id))
 	}
 
-	on POST("/maintainers/proposals/decline") (body: ProposalDecision) -> Effect[HttpResult[ProposalDecided]] by m: Maintainer given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, ActionLimit, LiveFeed {
+	on POST("/maintainers/proposals/decline") (body: ProposalDecision)
+		-> Effect[HttpResult[ProposalDecided]]
+		by m: Maintainer
+		given Deliveries, Logger, GitHubApi, Clock, MaintainerLimit, ActionLimit, LiveFeed
+	{
 		forMaintainer("\(m.identity)", (login) => declineProposal(login, body.id))
 	}
 
@@ -339,7 +419,11 @@ service api from http {
 	// whether it is public, and whether `DASHBOARD_EXCLUDE` keeps it off the
 	// public pages, so the signed-in pages can mark the ones only maintainers
 	// see. Not `@cache`d, so it is sent `no-store`.
-	on GET("/maintainers/repositories") () -> Effect[HttpResult[List[ShownRepository]]] by m: Maintainer given Deliveries, Logger, GitHubApi, Clock, Secrets, MaintainerLimit {
+	on GET("/maintainers/repositories") ()
+		-> Effect[HttpResult[List[ShownRepository]]]
+		by m: Maintainer
+		given Deliveries, Logger, GitHubApi, Clock, Secrets, MaintainerLimit
+	{
 		forMaintainer("\(m.identity)", (login) => shownRepositories())
 	}
 
@@ -348,7 +432,11 @@ service api from http {
 	}
 
 	// The 50 most recent deliveries, across every repository.
-	on GET("/activity") () -> Effect[HttpResult[List[Activity]]] by reader: Reader given Deliveries, Logger {
+	on GET("/activity") ()
+		-> Effect[HttpResult[List[Activity]]]
+		by reader: Reader
+		given Deliveries, Logger
+	{
 		// `select[Activity]` writes the column list from `Activity`'s fields. The
 		// annotation is load-bearing until bynk-lang/bynk#2957 is fixed: without
 		// it the emitted error type does not narrow on `Sql`/`Decode`.
@@ -375,10 +463,11 @@ service api from http {
 	}
 
 	// The 50 most recent deliveries for one repository, `/activity/bynk-lang/bynk`.
-	on GET("/activity/:owner/:name") (
-		owner: String,
-		name: String
-	) -> Effect[HttpResult[List[Activity]]] by reader: Reader given Deliveries, Logger {
+	on GET("/activity/:owner/:name") (owner: String, name: String)
+		-> Effect[HttpResult[List[Activity]]]
+		by reader: Reader
+		given Deliveries, Logger
+	{
 		let listed: Result[List[Activity], SqlReadError] <- Deliveries.select[Activity](
 			"""
 			FROM deliveries
@@ -405,9 +494,11 @@ service api from http {
 	}
 
 	// One UTC day's activity, counted by repository, event and action.
-	on GET("/digest/:day") (
-		day: Day
-	) -> Effect[HttpResult[DayDigest]] by reader: Reader given Deliveries, Logger {
+	on GET("/digest/:day") (day: Day)
+		-> Effect[HttpResult[DayDigest]]
+		by reader: Reader
+		given Deliveries, Logger
+	{
 		// Unreachable for an `IsoDate`; answered as a server error if the two
 		// calendar rules ever disagree, never as the caller's mistake.
 		let Some(range) = rangeOf(day) else {
@@ -451,7 +542,11 @@ service api from http {
 	// `DASHBOARD_EXCLUDE` names. Cached 30 seconds per URL, so heavy viewing
 	// doesn't become D1 reads. The window counts runs by when they completed.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/ci") (query: CiQuery, headers: RequestHeaders) -> Effect[HttpResult[CiMetrics]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/ci") (query: CiQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[CiMetrics]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -465,7 +560,11 @@ service api from http {
 	// state looks back 90 days, so a workflow quiet for longer drops out, and
 	// `red_since` is at most that old: the query stays bounded as runs pile up.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/ci/now") (query: NowQuery, headers: RequestHeaders) -> Effect[HttpResult[CiNow]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/ci/now") (query: NowQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[CiNow]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -477,7 +576,11 @@ service api from http {
 	// `/metrics/ci`: its latest `RECENT_RUNS` completed attempts, and its
 	// health day by day (UTC). Both read the `by_completion` index.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/ci/history") (query: CiQuery, headers: RequestHeaders) -> Effect[HttpResult[CiHistory]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/ci/history") (query: CiQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[CiHistory]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -490,7 +593,11 @@ service api from http {
 	// through its `shown` CTE. Cached and limited like the CI routes. `gone`
 	// pull requests count nowhere. The four reads run concurrently.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/prs") (query: PrQuery, headers: RequestHeaders) -> Effect[HttpResult[PrMetrics]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/prs") (query: PrQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[PrMetrics]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -505,7 +612,11 @@ service api from http {
 	// from the last `QUEUE_TIMEOUT`: a merge-queue run takes minutes, so an
 	// older one means its `dequeued` delivery was lost.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/prs/open") (query: NowQuery, headers: RequestHeaders) -> Effect[HttpResult[PrsOpen]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/prs/open") (query: NowQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[PrsOpen]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -520,7 +631,11 @@ service api from http {
 	// run concurrently: 0 the flow, 1 time to close by label, 2 the days, 3
 	// when closes began to be recorded.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/issues") (query: IssueQuery, headers: RequestHeaders) -> Effect[HttpResult[IssueMetrics]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/issues") (query: IssueQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[IssueMetrics]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -534,7 +649,11 @@ service api from http {
 	// recently updated first, at most `MAX_STALE_ISSUES` a repository. The two
 	// reads run concurrently.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/issues/open") (query: NowQuery, headers: RequestHeaders) -> Effect[HttpResult[IssuesOpen]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/issues/open") (query: NowQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[IssuesOpen]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -548,7 +667,11 @@ service api from http {
 	// release workflow. Cached and limited like the CI routes. The two reads run
 	// concurrently: 0 the releases, 1 the release workflows.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/releases") (query: ReleaseQuery, headers: RequestHeaders) -> Effect[HttpResult[ReleaseMetrics]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/releases") (query: ReleaseQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[ReleaseMetrics]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -560,7 +683,11 @@ service api from http {
 	// (less `DASHBOARD_EXCLUDE`), newest first, pre-releases marked; drafts and
 	// deleted releases aren't shown.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/releases/recent") (query: NowQuery, headers: RequestHeaders) -> Effect[HttpResult[ReleasesRecent]] by v: Visitor given Deliveries, Logger, Secrets, MetricsLimit {
+	on GET("/metrics/releases/recent") (query: NowQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[ReleasesRecent]]
+		by v: Visitor
+		given Deliveries, Logger, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -574,7 +701,11 @@ service api from http {
 	// computation every list is empty and `computed_at` is `None`. Cached and
 	// limited like the other metrics routes.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/runners") (query: RunnerQuery, headers: RequestHeaders) -> Effect[HttpResult[RunnerMetrics]] by v: Visitor given Deliveries, Logger, Secrets, MetricsLimit {
+	on GET("/metrics/runners") (query: RunnerQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[RunnerMetrics]]
+		by v: Visitor
+		given Deliveries, Logger, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -587,7 +718,11 @@ service api from http {
 	// `JOB_QUEUE_TIMEOUT`; an older one lost its later deliveries), and held
 	// for a protected environment's approval, by runner label.
 	@cache(maxAge: 30.seconds, scope: public)
-	on GET("/metrics/runners/now") (query: NowQuery, headers: RequestHeaders) -> Effect[HttpResult[RunnersNow]] by v: Visitor given Deliveries, Logger, Clock, Secrets, MetricsLimit {
+	on GET("/metrics/runners/now") (query: NowQuery, headers: RequestHeaders)
+		-> Effect[HttpResult[RunnersNow]]
+		by v: Visitor
+		given Deliveries, Logger, Clock, Secrets, MetricsLimit
+	{
 		let allowed <- withinMetricsLimit(headers)
 		let true = allowed else {
 			TooManyRequests("too many metrics requests; try again in a minute")
@@ -598,7 +733,11 @@ service api from http {
 	// Receive one delivery. GitHub waits at most 10 seconds for a 2xx, so this
 	// records the delivery and answers; work done in response belongs elsewhere.
 	@raw(contentType: "application/json")
-	on POST("/github") (headers: RequestHeaders, body: Bytes) -> Effect[HttpResult[String]] by GitHub given Deliveries, Logger, Bot, Facts, Triage, Reviews {
+	on POST("/github") (headers: RequestHeaders, body: Bytes)
+		-> Effect[HttpResult[String]]
+		by GitHub
+		given Deliveries, Logger, Bot, Facts, Triage, Reviews
+	{
 		let Ok(d) = read(
 			headers.get("X-GitHub-Event"),
 			headers.get("X-GitHub-Delivery"),
@@ -618,10 +757,10 @@ service api from http {
 			[
 				Text(d.id),
 				Text(d.event),
-				text(d.action),
-				text(d.repo),
-				text(d.sender),
-				text(d.org),
+				textOrNull(d.action),
+				textOrNull(d.repo),
+				textOrNull(d.sender),
+				textOrNull(d.org),
 				integer(d.installation),
 				boolean(d.deleted),
 				Integer(d.size),

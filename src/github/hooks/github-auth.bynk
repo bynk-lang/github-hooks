@@ -51,8 +51,7 @@ provides GitHubSignIn = GitHubOAuth given Fetch {
 			method: Get,
 			url: "https://api.github.com/user",
 			contentType: None,
-			authorization: Some("Bearer \(token)"),
-			headers: apiHeaders(),
+			headers: apiHeaders().insert("authorization", "Bearer \(token)"),
 			body: None,
 		})
 		let Ok(res) = sent else match {
@@ -75,8 +74,7 @@ provides GitHubSignIn = GitHubOAuth given Fetch {
 			method: Delete,
 			url: "https://api.github.com/applications/\(clientId)/token",
 			contentType: Some("application/json"),
-			authorization: Some("Basic \(basic)"),
-			headers: apiHeaders(),
+			headers: apiHeaders().insert("authorization", "Basic \(basic)"),
 			body: Some(Json.encode(RevokedToken { access_token: token })),
 		})
 		let Ok(res) = sent else match {
@@ -115,11 +113,11 @@ provides AppAuth = GitHubAppAuth given Secrets, Clock, Crypto, Fetch, Tokens {
 			Some(t) => Effect.pure(Ok(t)),
 			None => {
 				// An empty value is as unusable as a missing one.
-				let clientIdSet <- Secrets.get("APP_CLIENT_ID")
+				let clientIdSet <- readSetting("APP_CLIENT_ID")
 				let Some(clientId) = present(clientIdSet) else {
 					Effect.pure(Err("APP_CLIENT_ID is not set"))
 				}
-				let keySet <- Secrets.get("APP_PRIVATE_KEY")
+				let keySet <- readSetting("APP_PRIVATE_KEY")
 				let Some(stored) = present(keySet) else {
 					Effect.pure(Err("APP_PRIVATE_KEY is not set"))
 				}
@@ -137,8 +135,7 @@ provides AppAuth = GitHubAppAuth given Secrets, Clock, Crypto, Fetch, Tokens {
 					method: Post,
 					url: "https://api.github.com/app/installations/\(installation)/access_tokens",
 					contentType: None,
-					authorization: Some("Bearer \(jwt)"),
-					headers: apiHeaders(),
+					headers: apiHeaders().insert("authorization", "Bearer \(jwt)"),
 					body: None,
 				})
 				let Ok(res) = sent else {
@@ -150,7 +147,7 @@ provides AppAuth = GitHubAppAuth given Secrets, Clock, Crypto, Fetch, Tokens {
 				let Ok(t) = Json.decode[InstallationToken](res.body) else {
 					Effect.pure(Err("GitHub's token response did not decode"))
 				}
-				let _ <- Tokens.putTtl(key, t.token, TOKEN_CACHE_SECONDS)
+				let _ <- Tokens.putTtl(key, t.token, TOKEN_CACHE_TTL)
 				Effect.pure(Ok(t.token))
 			},
 		}
@@ -179,8 +176,7 @@ provides GitHubHttp = FetchGitHubHttp given Fetch {
 			method: Get,
 			url: url,
 			contentType: None,
-			authorization: Some("Bearer \(token)"),
-			headers: apiHeaders(),
+			headers: apiHeaders().insert("authorization", "Bearer \(token)"),
 			body: None,
 		})
 		match sent {
@@ -194,8 +190,7 @@ provides GitHubHttp = FetchGitHubHttp given Fetch {
 			method: Patch,
 			url: url,
 			contentType: Some("application/json"),
-			authorization: Some("Bearer \(token)"),
-			headers: apiHeaders(),
+			headers: apiHeaders().insert("authorization", "Bearer \(token)"),
 			body: Some(body),
 		})
 		match sent {
@@ -209,8 +204,7 @@ provides GitHubHttp = FetchGitHubHttp given Fetch {
 			method: Post,
 			url: url,
 			contentType: Some("application/json"),
-			authorization: Some("Bearer \(token)"),
-			headers: apiHeaders(),
+			headers: apiHeaders().insert("authorization", "Bearer \(token)"),
 			body: Some(body),
 		})
 		match sent {

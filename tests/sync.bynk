@@ -19,13 +19,9 @@ env {
 A pull request in `bynk-lang/bynk`, as GitHub's REST API gives it: `ended` is
 when it closed (and merged, when `state` is `closed`).
 ---
-fn pr(
-	number: Int,
-	draft: Bool,
-	state: String,
-	updated: String,
-	ended: Option[String]
-) -> PullPayload {
+fn pr(number: Int, draft: Bool, state: String, updated: String, ended: Option[String])
+	-> PullPayload
+{
 	prIn("bynk-lang/bynk", number, draft, state, updated, ended)
 }
 
@@ -116,7 +112,7 @@ case "open pull requests the service never saw are filled in, as the installatio
 	stub GitHubHttp.get(_, _) returns ok(Json.encode([listed(10, true, "2026-11-05T08:00:00Z"), listed(11, false, "2026-11-05T08:30:00Z")]))
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect AppAuth.token called once with installation == 42
 	expect GitHubHttp.get called once with url == "https://api.github.com/repos/bynk-lang/bynk/pulls?state=open&per_page=100&page=1"
@@ -144,7 +140,7 @@ case "a pull request held open that GitHub no longer lists is read and saved as 
 		[]
 	)
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called with url == "https://api.github.com/repos/bynk-lang/bynk/pulls/5"
 	let row <- Deliveries.first(
@@ -201,7 +197,7 @@ case "GitHub's own JSON decodes: plain values and nulls, from the list and a sin
 		[]
 	)
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let rows <- Deliveries.first(
 		"SELECT group_concat(number || ':' || state || ':' || draft || ':' || author_is_bot || ':' || coalesce(merged_at, '-') || ':' || coalesce(additions, '-'), ' ') AS rows FROM (SELECT * FROM pull_requests ORDER BY number)",
@@ -226,7 +222,7 @@ case "a listed pull request older than its row changes nothing" {
 		[]
 	)
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let row <- Deliveries.first("SELECT title, draft FROM pull_requests", [])
 	expect row == Ok(Some("{\"title\":\"Renamed since\",\"draft\":0}"))
@@ -242,7 +238,7 @@ case "a repository no installation has delivered for is skipped with a warning, 
 		[]
 	)
 	expect quiet is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	// Only bynk-lang/bynk is asked about: not the private, excluded or quiet ones.
 	expect GitHubHttp.get called once with url == "https://api.github.com/repos/bynk-lang/bynk/pulls?state=open&per_page=100&page=1"
@@ -267,7 +263,7 @@ case "GitHub refusing one repository fails the run, naming it, after the rest ha
 		]
 	)
 	expect other is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Err("bynk-lang/aaa-first: GitHub refused bynk-lang/aaa-first's open pull requests: 500 Server Error")
 	let n <- Deliveries.first(
 		"SELECT count(*) AS n FROM pull_requests WHERE repo = 'bynk-lang/bynk'",
@@ -314,7 +310,7 @@ case "a repository GitHub no longer has is skipped with a warning" {
 	stub GitHubHttp.get(_, _) returns Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" })
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect Logger.warn called once with msg == "bynk-lang/bynk: GitHub no longer has it; skipped (GitHub refused bynk-lang/bynk's open pull requests: 404 Not Found)"
 	expect Logger.error never called
@@ -325,7 +321,7 @@ case "a renamed repository is skipped: its pull requests sync under the new name
 	stub GitHubHttp.get(_, _) returns ok(Json.encode([prIn("bynk-lang/bynk-renamed", 10, false, "open", "2026-11-05T08:00:00Z", None)]))
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect Logger.warn called once with msg == "bynk-lang/bynk: GitHub now calls it bynk-lang/bynk-renamed; skipped"
 	let n <- Deliveries.first("SELECT count(*) AS n FROM pull_requests", [])
@@ -339,13 +335,13 @@ case "a held pull request GitHub no longer has is marked gone, and leaves the re
 	expect seeded is Ok(_)
 	let held <- Deliveries.batch([heldOpen(5, "2026-11-03T09:00:00.000Z")])
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let row <- Deliveries.first("SELECT state FROM pull_requests WHERE number = 5", [])
 	expect row == Ok(Some("{\"state\":\"gone\"}"))
 	expect Logger.info called once with msg == "pull request sync: bynk-lang/bynk has 0 open, 1 repaired"
 	// The next run lists nothing and has nothing left to repair.
-	let again <- pullSync.schedule("41 4 * * *", 1793966400000)
+	let again <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793966400000))
 	expect again == Ok(())
 	expect GitHubHttp.get called 3 times
 }
@@ -360,7 +356,7 @@ case "a repair GitHub still calls open isn't counted as repaired, and a failed o
 		heldOpen(6, "2026-11-04T09:00:00.000Z"),
 	])
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Err("bynk-lang/bynk: GitHub refused bynk-lang/bynk#6: 500 Server Error")
 	expect Logger.info called once with msg == "pull request sync: bynk-lang/bynk has 0 open, 0 repaired, 1 failed"
 }
@@ -376,7 +372,7 @@ case "repairs go oldest first" {
 	])
 	expect held is Ok(_)
 	// #7 has waited longer, so it is tried first (and here fails); #3 is still repaired.
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Err("bynk-lang/bynk: GitHub refused bynk-lang/bynk#7: 500 Server Error")
 	let rows <- Deliveries.first(
 		"SELECT group_concat(number || ':' || state, ' ') AS rows FROM (SELECT * FROM pull_requests ORDER BY number)",
@@ -398,7 +394,7 @@ case "a pull request held under a differently cased name is still repaired, unde
 		[]
 	)
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called with url == "https://api.github.com/repos/Bynk-Lang/Bynk/pulls/5"
 	let rows <- Deliveries.first(
@@ -438,7 +434,7 @@ case "the sync back-fills an unchanged pull request's head commit and review req
 		[]
 	)
 	expect held is Ok(_)
-	let r <- pullSync.schedule("41 4 * * *", 1793880000000)
+	let r <- pullSync.schedule("41 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let row <- Deliveries.first(
 		"SELECT head_sha, (SELECT group_concat(reviewer || ':' || team, ' ') FROM (SELECT * FROM pull_request_review_requests ORDER BY reviewer)) AS asked FROM pull_requests",

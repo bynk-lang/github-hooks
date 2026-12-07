@@ -189,11 +189,10 @@ fn threadsShown(threads: List[OpenThread]) -> List[ThreadShown] {
 The files changed between two commits, or `None` when GitHub can't say,
 which counts as none: nothing is resolved on a guess.
 ---
-fn filesBetween(
-	p: ReviewPlace,
-	base: String,
-	head: String
-) -> Effect[Option[List[String]]] given AppAuth, GitHubHttp {
+fn filesBetween(p: ReviewPlace, base: String, head: String)
+	-> Effect[Option[List[String]]]
+	given AppAuth, GitHubHttp
+{
 	let unknown: Option[List[String]] = None
 	let true = base != head else { Effect.pure(Some([])) }
 	let url = "https://api.github.com/repos/\(p.repo)/compare/\(base)...\(head)"
@@ -239,12 +238,10 @@ fn resolveThreads(
 	))
 }
 
-fn followUpOne(
-	p: ReviewPlace,
-	t: OpenThread,
-	resolutions: List[ReviewResolution],
-	done: FollowUp
-) -> Effect[FollowUp] given AppAuth, GitHubHttp, Logger {
+fn followUpOne(p: ReviewPlace, t: OpenThread, resolutions: List[ReviewResolution], done: FollowUp)
+	-> Effect[FollowUp]
+	given AppAuth, GitHubHttp, Logger
+{
 	let reply = resolutions
 		.filter((r) => r.thread == t.label)
 		.first()
@@ -263,11 +260,10 @@ fn followUpOne(
 }
 
 --- Replies on a thread's first comment; `true` when GitHub took it.
-fn answerThread(
-	p: ReviewPlace,
-	t: OpenThread,
-	said: String
-) -> Effect[Bool] given AppAuth, GitHubHttp, Logger {
+fn answerThread(p: ReviewPlace, t: OpenThread, said: String)
+	-> Effect[Bool]
+	given AppAuth, GitHubHttp, Logger
+{
 	let url = "https://api.github.com/repos/\(p.repo)/pulls/\(p.number)/comments/\(t.comment)/replies"
 	let body = Json.encodePlain(ReplyBody { body: said })
 	let Ok(answered) <- asApp(p.installation, (token) => GitHubHttp.post(token, url, body)) else match {

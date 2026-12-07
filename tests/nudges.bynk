@@ -73,14 +73,9 @@ fn request(repo: String, number: Int, reviewer: String, team: Int) -> SqlStateme
 	}
 }
 
-fn review(
-	id: Int,
-	repo: String,
-	number: Int,
-	reviewer: String,
-	bot: Int,
-	at: String
-) -> SqlStatement {
+fn review(id: Int, repo: String, number: Int, reviewer: String, bot: Int, at: String)
+	-> SqlStatement
+{
 	SqlStatement {
 		sql: "INSERT INTO pull_request_reviews (review_id, repo, number, reviewer, reviewer_is_bot, state, submitted_at) VALUES (?1, ?2, ?3, ?4, ?5, 'commented', ?6)",
 		params: [Integer(id), Text(repo), Integer(number), Text(reviewer), Integer(bot), Text(at)],
@@ -174,7 +169,7 @@ case "pull requests past their repository's threshold get a nudge, worded for wh
 	stub GitHubHttp.get(_, _) returns each [nudgesOff(), nudgesOn()]
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let r <- nudges.schedule("43 7 * * 1-5", due())
+	let r <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	expect r == Ok(())
 	let rows <- Deliveries.select[Proposed](PROPOSED, [])
 	expect rows == Ok([
@@ -249,8 +244,8 @@ case "a second run in the same wait proposes nothing more" {
 	stub GitHubHttp.get(_, _) returns each [nudgesOff(), nudgesOn()]
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let rows <- Deliveries.select[Proposed](PROPOSED, [])
 	expect rows.map((xs) => xs.length()) == Ok(5)
 	expect Logger.info called with msg == "nudges: 9 waiting on review; proposed 0, already nudged this wait 5, not yet due 2, nudges off 2, expired 0 no longer waiting"
@@ -260,11 +255,11 @@ case "a declined nudge holds for its wait; a review starts a new wait, which may
 	stub GitHubHttp.get(_, _) returns each [nudgesOff(), nudgesOn()]
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let declined <- Deliveries.run("UPDATE proposals SET status = 'declined' WHERE target = 1", [])
 	expect declined is Ok(_)
 	// Declined: the same wait isn't nudged again a day later.
-	let _ <- nudges.schedule("43 7 * * 1-5", due() + 86400000)
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due() + 86400000))
 	let again <- Deliveries.select[Proposed]("FROM proposals WHERE target = 1", [])
 	expect again.map((xs) => xs.length()) == Ok(1)
 	// dave reviews on the 6th; four days on, the new wait is past 3 days.
@@ -273,7 +268,7 @@ case "a declined nudge holds for its wait; a review starts a new wait, which may
 		[]
 	)
 	expect reviewed is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due() + 5 * 86400000)
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due() + 5 * 86400000))
 	let later <- Deliveries.select[Proposed]("FROM proposals WHERE target = 1 ORDER BY id", [])
 	let Ok(both) = later else {
 		expect false
@@ -294,15 +289,15 @@ case "a review while a nudge is pending expires it, and the new wait gets its ow
 	stub GitHubHttp.get(_, _) returns each [nudgesOff(), nudgesOn()]
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let reviewed <- Deliveries.run(
 		"INSERT INTO pull_request_reviews (review_id, repo, number, reviewer, reviewer_is_bot, state, submitted_at) VALUES (101, 'bynk-lang/secret', 1, 'dave', 0, 'commented', '2026-11-06T07:43:00.000Z')",
 		[]
 	)
 	expect reviewed is Ok(_)
 	// The next morning the old nudge's reason has gone; four days on, the new wait is due.
-	let _ <- nudges.schedule("43 7 * * 1-5", due() + 86400000)
-	let _ <- nudges.schedule("43 7 * * 1-5", due() + 5 * 86400000)
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due() + 86400000))
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due() + 5 * 86400000))
 	let both <- Deliveries.select[Proposed]("FROM proposals WHERE target = 1 ORDER BY id", [])
 	let Ok(rows) = both else {
 		expect false
@@ -314,7 +309,7 @@ case "a pending nudge whose pull request is merged, or no longer requested, is e
 	stub GitHubHttp.get(_, _) returns each [nudgesOff(), nudgesOn()]
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let merged <- Deliveries.run(
 		"UPDATE pull_requests SET state = 'merged' WHERE repo = 'bynk-lang/secret' AND number = 1",
 		[]
@@ -325,7 +320,7 @@ case "a pending nudge whose pull request is merged, or no longer requested, is e
 	)
 	expect merged is Ok(_)
 	expect unasked is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due() + 86400000)
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due() + 86400000))
 	let rows <- Deliveries.select[Proposed](PROPOSED, [])
 	let Ok(all) = rows else {
 		expect false
@@ -343,7 +338,7 @@ case "a labels proposal, or a comment that isn't a nudge, is never expired by th
 		[]
 	)
 	expect seeded is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let rows <- Deliveries.select[Proposed](PROPOSED, [])
 	expect rows.map((xs) => xs.map((p) => p.status)) == Ok(["pending", "pending"])
 }
@@ -363,11 +358,11 @@ case "the wait starts no earlier than the first review request" {
 		]
 	)
 	expect asked is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let late <- Deliveries.select[Proposed]("FROM proposals WHERE target = 20", [])
 	expect late == Ok([])
 	// Three days after the first ask, it's due, though erin was asked later.
-	let _ <- nudges.schedule("43 7 * * 1-5", due() + 2 * 86400000)
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due() + 2 * 86400000))
 	let due3 <- Deliveries.select[Proposed]("FROM proposals WHERE target = 20", [])
 	expect due3.map(
 		(xs) => xs.map((p) => p.payload)
@@ -383,7 +378,7 @@ case "a repository with nudges off, or none read, proposes nothing" {
 	stub GitHubHttp.get(_, _) returns answer(404, "{\"message\": \"Not Found\"}")
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let r <- nudges.schedule("43 7 * * 1-5", due())
+	let r <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	expect r == Ok(())
 	let rows <- Deliveries.select[Proposed](PROPOSED, [])
 	expect rows == Ok([])
@@ -391,7 +386,7 @@ case "a repository with nudges off, or none read, proposes nothing" {
 }
 
 case "nothing waiting, nothing read" {
-	let r <- nudges.schedule("43 7 * * 1-5", due())
+	let r <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	expect r == Ok(())
 	expect GitHubHttp.get never called
 	expect Logger.info called with msg == "nudges: 0 waiting on review; proposed 0, already nudged this wait 0, not yet due 0, nudges off 0, expired 0 no longer waiting"
@@ -473,7 +468,7 @@ case "rows about other pull requests, older facts, and other proposals don't cha
 	let decoyed <- Deliveries.batch(decoys())
 	expect seeded is Ok(_)
 	expect decoyed is Ok(_)
-	let r <- nudges.schedule("43 7 * * 1-5", due())
+	let r <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	expect r == Ok(())
 	let nudged <- Deliveries.select[Proposed](
 		"FROM proposals WHERE kind = 'comment' AND repo = 'bynk-lang/secret' AND status = 'pending' ORDER BY target",
@@ -509,7 +504,7 @@ case "a nudge waits 14 days for a decision" {
 	stub GitHubHttp.get(_, _) returns each [nudgesOff(), nudgesOn()]
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- nudges.schedule("43 7 * * 1-5", due())
+	let _ <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(due()))
 	let row <- Deliveries.firstAs[Expiry]("FROM proposals WHERE target = 1", [])
 	expect row == Ok(Some(Expiry { expires_at: "2026-11-19T07:43:00.000Z" }))
 }

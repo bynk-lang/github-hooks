@@ -7,11 +7,10 @@ consumes bynk { Logger }
 // delivery carries the whole PR, so any of them refreshes its row (see
 // `savePull` for the ordering rules); the moments the row can't hold go to
 // `pull_request_events`.
-fn recordPull(
-	d: Delivery,
-	body: Bytes,
-	fresh: Bool
-) -> Effect[Option[LiveEvent]] given Deliveries, Logger {
+fn recordPull(d: Delivery, body: Bytes, fresh: Bool)
+	-> Effect[Option[LiveEvent]]
+	given Deliveries, Logger
+{
 	let nothing: Option[LiveEvent] = None
 	let Ok(p) = pullOf(body) else match {
 		Err(why) => {
@@ -35,7 +34,7 @@ fn recordPull(
 			SELECT ?1, ?2, ?3, ?4, ?5, received_at FROM deliveries WHERE id = ?1
 			ON CONFLICT (delivery) DO NOTHING
 			""",
-			[Text(d.id), Text(p.repo), Integer(p.number), Text(p.action), text(p.reason)]
+			[Text(d.id), Text(p.repo), Integer(p.number), Text(p.action), textOrNull(p.reason)]
 		)
 	} else {
 		Effect.pure(notAMoment)
@@ -111,16 +110,16 @@ fn pullStatements(p: PullFact) -> List[SqlStatement] {
 						Boolean(p.draft),
 						Text(p.state),
 						Text(p.openedAt),
-						text(p.readyAt),
-						text(p.closedAt),
-						text(p.mergedAt),
+						textOrNull(p.readyAt),
+						textOrNull(p.closedAt),
+						textOrNull(p.mergedAt),
 						integer(p.commits),
 						integer(p.additions),
 						integer(p.deletions),
 						integer(p.changedFiles),
 						Text(p.updatedAt),
-						text(p.mergeCommitSha),
-						text(p.headSha),
+						textOrNull(p.mergeCommitSha),
+						textOrNull(p.headSha),
 						boolean(p.locked),
 					],
 				},
@@ -131,7 +130,7 @@ fn pullStatements(p: PullFact) -> List[SqlStatement] {
 						UPDATE pull_requests SET ready_at = ?3
 						WHERE repo = ?1 AND number = ?2 AND ?3 IS NOT NULL AND (ready_at IS NULL OR ready_at > ?3)
 					""",
-					params: [Text(p.repo), Integer(p.number), text(p.readyAt)],
+					params: [Text(p.repo), Integer(p.number), textOrNull(p.readyAt)],
 				},
 			]
 		)
@@ -317,13 +316,9 @@ fn reviewRequestChange(p: PullFact) -> List[SqlStatement] {
 // Removes one review request as of `at` (#68): only if it was made no later
 // than `at` (or before requests had times), leaving a tombstone at `at`, so a
 // request that arrives later but was made earlier isn't added back.
-fn removeRequest(
-	repo: String,
-	number: Int,
-	reviewer: SqlValue,
-	team: SqlValue,
-	at: SqlValue
-) -> List[SqlStatement] {
+fn removeRequest(repo: String, number: Int, reviewer: SqlValue, team: SqlValue, at: SqlValue)
+	-> List[SqlStatement]
+{
 	[
 		SqlStatement {
 			sql: """
@@ -363,10 +358,10 @@ fn recordReview(d: Delivery, body: Bytes) -> Effect[()] given Deliveries, Logger
 			Integer(r.reviewId),
 			Text(r.repo),
 			Integer(r.number),
-			text(r.reviewer),
+			textOrNull(r.reviewer),
 			Boolean(r.reviewerIsBot),
 			Text(r.state),
-			text(r.submittedAt),
+			textOrNull(r.submittedAt),
 		]
 	) else match {
 		Err(e) => Logger.error(

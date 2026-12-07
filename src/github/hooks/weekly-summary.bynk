@@ -111,7 +111,10 @@ One run, at `now`, any weekday: each repository that turns the summary on gets
 its organisation's week before the latest Monday, unless it has that week's
 already, Claude declined it or was cut off, or the week was quiet.
 ---
-fn runWeeklySummaries(now: Instant) -> Effect[Result[(), String]] given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed {
+fn runWeeklySummaries(now: Instant)
+	-> Effect[Result[(), String]]
+	given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed
+{
 	let Ok(text) <- Deliveries.all(SUMMARY_HOSTS_SQL, []) else match {
 		Err(e) => summariesFailed("the repositories", sqlError(e)),
 	}
@@ -141,7 +144,10 @@ fn summariesFailed(what: String, why: String) -> Effect[Result[(), String]] give
 }
 
 --- One host repository's summary for `week`, if it turns the summary on.
-fn summarise(t: SummaryTally, h: SummaryHost, week: SummaryWeek) -> Effect[SummaryTally] given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed {
+fn summarise(t: SummaryTally, h: SummaryHost, week: SummaryWeek)
+	-> Effect[SummaryTally]
+	given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed
+{
 	let settings <- settingsFor(h.installation, h.repo)
 	let true = settings.weekly_summary.enabled else {
 		Effect.pure(SummaryTally { ...t, off: t.off + 1 })
@@ -315,11 +321,11 @@ ORDER BY x.published_at, x.repo
 """
 
 --- `host`'s organisation's week, from D1.
-fn weekMaterial(
-	host: String,
-	week: SummaryWeek
-) -> Effect[Result[WeekMaterial, String]] given Deliveries, Secrets {
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+fn weekMaterial(host: String, week: SummaryWeek)
+	-> Effect[Result[WeekMaterial, String]]
+	given Deliveries, Secrets
+{
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	let owner = host.split("/").get(0).getOrElse("")
 	let params = [
 		Text(week.since.toIso()),

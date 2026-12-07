@@ -6,8 +6,18 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Built with Bynk v0.909.1 (#147), up from v0.639.1, with the source moved to
+  its new rules: `Secret` and `Authorization` values, `KvTtl` expiries,
+  `Instant` cron times, a queue consumer's `by`, singular `Duration` units and
+  the new formatting. Three compiler bugs that stop the generated TypeScript
+  type-checking are worked around.
+
 ### Fixed
 
+- A failed sync or nudges run logs why (#147). Bynk no longer writes a cron
+  handler's error text to the log, so the handlers log it themselves.
 - Pull request reviews (#129) no longer lose a long review to the turn limit.
   A review of bynk-lang/bynk#4182, 92 files, read one file a turn and used all
   40 turns without submitting, so nothing was posted. Claude is now told to

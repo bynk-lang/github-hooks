@@ -25,7 +25,7 @@ case "old deliveries and stale workflow-run progress go; the rest stays" {
 		""",
 		[]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	let kept <- Deliveries.all("SELECT id FROM deliveries ORDER BY id", [])
 	expect kept == Ok("[{\"id\":\"edge-push\"},{\"id\":\"issue-opened\"},{\"id\":\"recent-running\"},{\"id\":\"run-done\"}]")
@@ -56,7 +56,7 @@ case "old actions and reviews go, stuck reviews end, and who was welcomed is kep
 		"INSERT INTO welcomed (repo, login, delivery, at) VALUES ('bynk-lang/bynk', 'newcomer', 'd-old', '2026-07-01T00:00:00.000Z')",
 		[]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	let actions <- Deliveries.all("SELECT delivery FROM actions", [])
 	expect actions == Ok("[{\"delivery\":\"d-new\"}]")
@@ -68,7 +68,7 @@ case "old actions and reviews go, stuck reviews end, and who was welcomed is kep
 }
 
 case "a run with nothing to remove logs nothing" {
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	expect Logger.info never called
 }
@@ -96,12 +96,12 @@ case "a backlog is removed a batch at a time, oldest first" {
 		""",
 		[]
 	)
-	let first <- retention.schedule("23 * * * *", nowMs())
+	let first <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect first is Ok(_)
 	let left <- Deliveries.all("SELECT id FROM deliveries ORDER BY id", [])
 	expect left == Ok("[{\"id\":\"push-4999\"},{\"id\":\"push-5000\"}]")
 	expect Logger.info called once with msg == "retention removed 5000 workflow-run progress and job deliveries, 5000 deliveries and 0 actions; more remain for the next run"
-	let second <- retention.schedule("23 * * * *", nowMs() + 3600000)
+	let second <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs() + 3600000))
 	expect second is Ok(_)
 	let none <- Deliveries.all("SELECT id FROM deliveries", [])
 	expect none == Ok("[]")
@@ -118,14 +118,14 @@ case "a full batch of workflow-run progress alone says more remain" {
 		""",
 		[]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	expect Logger.info called once with msg == "retention removed 5000 workflow-run progress and job deliveries, 0 deliveries and 0 actions; more remain for the next run"
 }
 
 case "a failed delete is logged and is the run's error" {
 	stub Deliveries.run(_, _) returns Err(Failed("database is locked"))
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Err("retention could not delete workflow-run progress and job deliveries: database is locked")
 	expect Logger.error called once with msg == "retention could not delete workflow-run progress and job deliveries: database is locked"
 }
@@ -140,7 +140,7 @@ case "job deliveries go after 7 days, whatever their action" {
 		""",
 		[]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	let kept <- Deliveries.all("SELECT id FROM deliveries ORDER BY id", [])
 	expect kept == Ok("[{\"id\":\"job-done-new\"}]")
@@ -190,7 +190,7 @@ case "the oldest day of jobs past 90 days is rolled up, then pruned, a day a run
 		},
 	])
 	expect seeded is Ok(_)
-	let first <- retention.schedule("23 * * * *", nowMs())
+	let first <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect first is Ok(_)
 	expect Logger.info called with msg == "retention removed 0 workflow-run progress and job deliveries, 0 deliveries and 0 actions, and rolled up and pruned 5 jobs of 2026-08-05"
 	let day <- Deliveries.all(
@@ -201,7 +201,7 @@ case "the oldest day of jobs past 90 days is rolled up, then pruned, a day a run
 	let left <- Deliveries.all("SELECT job_id FROM workflow_jobs ORDER BY job_id", [])
 	expect left == Ok("[{\"job_id\":5},{\"job_id\":6}]")
 	// The next run takes 6 August; 8 August is inside the window and stays.
-	let second <- retention.schedule("23 * * * *", nowMs())
+	let second <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect second is Ok(_)
 	let days <- Deliveries.first(
 		"SELECT group_concat(day || ' ' || name || ' ' || jobs, ', ') AS days FROM (SELECT * FROM workflow_job_days ORDER BY day)",
@@ -210,7 +210,7 @@ case "the oldest day of jobs past 90 days is rolled up, then pruned, a day a run
 	expect days == Ok(Some("{\"days\":\"2026-08-05 Test suite 4, 2026-08-06 Lint 1\"}"))
 	let kept <- Deliveries.all("SELECT job_id FROM workflow_jobs", [])
 	expect kept == Ok("[{\"job_id\":6}]")
-	let third <- retention.schedule("23 * * * *", nowMs())
+	let third <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect third is Ok(_)
 	let still <- Deliveries.all("SELECT job_id FROM workflow_jobs", [])
 	expect still == Ok("[{\"job_id\":6}]")
@@ -232,7 +232,7 @@ case "a day already rolled up keeps its rollup when a late job for it is pruned"
 		]
 	)
 	expect seeded is Ok(_)
-	let _ <- retention.schedule("23 * * * *", nowMs())
+	let _ <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	let day <- Deliveries.first("SELECT jobs FROM workflow_job_days WHERE day = '2026-08-05'", [])
 	expect day == Ok(Some("{\"jobs\":9}"))
 	let left <- Deliveries.first(
@@ -251,7 +251,7 @@ case "review-request tombstones older than a day go (#68)" {
 		""",
 		[]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	let kept <- Deliveries.all(
 		"SELECT number FROM pull_request_review_tombstones ORDER BY number",
@@ -282,7 +282,7 @@ case "Claude calls go after 90 days, and the daily claims after a week (#88)" {
 			},
 		]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	let calls <- Deliveries.all("SELECT id FROM claude_calls ORDER BY id", [])
 	expect calls == Ok("[{\"id\":2}]")
@@ -302,7 +302,7 @@ case "a pending proposal past its wait expires, and decided ones go after 90 day
 		""",
 		[]
 	)
-	let r <- retention.schedule("23 * * * *", nowMs())
+	let r <- retention.schedule("23 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect r is Ok(_)
 	let left <- Deliveries.all("SELECT id, status FROM proposals ORDER BY id", [])
 	expect left == Ok("[{\"id\":1,\"status\":\"expired\"},{\"id\":2,\"status\":\"pending\"},{\"id\":4,\"status\":\"approved\"}]")

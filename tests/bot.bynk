@@ -35,7 +35,7 @@ case "a first-timer's issue is welcomed, as the App's installation" {
 	expect r == Accepted("recorded")
 	expect Fetch.send called 2 times
 	expect Fetch.send called with req.url == "https://api.github.com/app/installations/42/access_tokens"
-	expect Fetch.send called with req.url == "https://api.github.com/repos/bynk-lang/github-hooks-sandbox/issues/7/comments" && req.authorization == Some("Bearer ghs_test") && req.headers.get("user-agent") == Some("bynk-lang-github-hooks")
+	expect Fetch.send called with req.url == "https://api.github.com/repos/bynk-lang/github-hooks-sandbox/issues/7/comments" && req.headers.get("authorization") == Some("Bearer ghs_test") && req.headers.get("user-agent") == Some("bynk-lang-github-hooks")
 	expect Logger.info called with msg == "welcomed newcomer on bynk-lang/github-hooks-sandbox#7"
 	let row <- Deliveries.first(
 		"SELECT status FROM actions WHERE delivery = 'w-1' AND action = 'welcome'",
@@ -61,7 +61,7 @@ case "the JWT the App sends verifies with the App's public key" {
 	let Some(first) = calls.get(0) else {
 		expect false
 	}
-	let Some(bearer) = first.req.authorization else {
+	let Some(bearer) = first.req.headers.get("authorization") else {
 		expect false
 	}
 	let jwt = bearer.slice(7, bearer.length())
@@ -203,7 +203,7 @@ case "a refused comment evicts the token and retries once with a fresh one" {
 	) by GitHub
 	expect Fetch.send called 4 times
 	expect Tokens.delete called once with key == "installation:42"
-	expect Fetch.send called with req.authorization == Some("Bearer ghs_fresh")
+	expect Fetch.send called with req.headers.get("authorization") == Some("Bearer ghs_fresh")
 	expect Logger.info called with msg == "welcomed newcomer on bynk-lang/github-hooks-sandbox#11"
 }
 

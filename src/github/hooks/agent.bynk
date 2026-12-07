@@ -188,11 +188,11 @@ const AGENT_MODEL: String = "claude-opus-5-5"
 Has a conversation with Claude for `a.feature` in `a.repo`, running each tool
 call with `run`. Without `ANTHROPIC_API_KEY`, nothing is sent.
 ---
-fn converse[I: Codable](
-	a: AgentAsk,
-	run: ToolCall[I] -> Effect[ToolResult]
-) -> Effect[AgentRun[I]] given Deliveries, Logger, Clock, Secrets, AnthropicHttp {
-	let keySet <- Secrets.get("ANTHROPIC_API_KEY")
+fn converse[I: Codable](a: AgentAsk, run: ToolCall[I] -> Effect[ToolResult])
+	-> Effect[AgentRun[I]]
+	given Deliveries, Logger, Clock, Secrets, AnthropicHttp
+{
+	let keySet <- readSetting("ANTHROPIC_API_KEY")
 	let Some(apiKey) = present(keySet) else {
 		let _ <- Logger.warn(
 			"\(a.feature) for \(a.repo) asked Claude, but ANTHROPIC_API_KEY is not set"

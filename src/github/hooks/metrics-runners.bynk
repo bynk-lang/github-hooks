@@ -16,14 +16,14 @@ type RunnerWindow = {
 
 // /metrics/runners's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsRunners(
-	query: RunnerQuery,
-	everything: Bool
-) -> Effect[HttpResult[RunnerMetrics]] given Deliveries, Logger, Secrets {
+fn metricsRunners(query: RunnerQuery, everything: Bool)
+	-> Effect[HttpResult[RunnerMetrics]]
+	given Deliveries, Logger, Secrets
+{
 	let true = query.days == 7 || query.days == 30 || query.days == 90 else {
 		BadRequest("days must be 7, 30 or 90")
 	}
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	let reads <- [0, 1].parTraverseAll(
 		(read) => match read {
 			0 => Deliveries.all(
@@ -35,7 +35,7 @@ fn metricsRunners(
 				SELECT repo FROM repositories
 				WHERE (public = 1 OR ?2 = '*') AND (?1 IS NULL OR repo = ?1 COLLATE NOCASE) AND instr(?2, ',' || lower(repo) || ',') = 0
 				""",
-				[text(query.repo.map((r) => "\(r)")), Text(shownNames(excluded, everything))]
+				[textOrNull(query.repo.map((r) => "\(r)")), Text(shownNames(excluded, everything))]
 			),
 		}
 	)
@@ -101,12 +101,12 @@ fn metricsRunners(
 
 // /metrics/runners/now's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsRunnersNow(
-	query: NowQuery,
-	everything: Bool
-) -> Effect[HttpResult[RunnersNow]] given Deliveries, Logger, Clock, Secrets {
+fn metricsRunnersNow(query: NowQuery, everything: Bool)
+	-> Effect[HttpResult[RunnersNow]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let now <- Clock.now()
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	let Ok(rows) <- Deliveries.all(
 		"""
 		WITH shown AS (
@@ -123,7 +123,7 @@ fn metricsRunnersNow(
 		ORDER BY j.repo, queued DESC, j.runner
 		""",
 		[
-			text(query.repo.map((r) => "\(r)")),
+			textOrNull(query.repo.map((r) => "\(r)")),
 			Text((now - JOB_QUEUE_TIMEOUT).toIso()),
 			Text(shownNames(excluded, everything)),
 		]

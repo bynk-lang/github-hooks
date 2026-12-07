@@ -146,7 +146,7 @@ case "a conversation that runs out of turns, or of time, ends unfinished, withou
 	let late <- converse[DemoInput](
 		AgentAsk {
 			...ask(2),
-			deadline: Some(now - 1.minutes),
+			deadline: Some(now - 1.minute),
 		},
 		(c) => Effect.pure(reading(c))
 	)

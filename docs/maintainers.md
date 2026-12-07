@@ -184,7 +184,7 @@ and those `DASHBOARD_EXCLUDE` keeps off the public pages.
   membership (a kept answer first).
 - **Shared for a minute:** a maintainer's figures are the same for every
   maintainer, so each twin's answer is kept in KV (`Tokens`, keys
-  `figures:<purge>:<route>:<query as JSON>`) for `FIGURES_CACHE_SECONDS`, 60 seconds,
+  `figures:<purge>:<route>:<query as JSON>`) for `FIGURES_CACHE_TTL`, 60 seconds,
   KV's shortest expiry (`sharedFigures`). Every signed-in tab polling the
   same figures becomes one D1 read a minute between them. Only successes are
   kept, and the cache is asked only past the membership check, so a kept

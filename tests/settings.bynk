@@ -236,7 +236,7 @@ case "the file is read from the default branch, decoded, cached for a day and re
 	expect again == first
 	expect GitHubHttp.get called once with url == CONTENTS
 	expect AppAuth.token called once with installation == 42
-	expect Tokens.putTtl called once with key == "settings:bynk-lang/secret" && ttlSeconds == 86400 && value.startsWith("# The App's settings")
+	expect Tokens.putTtl called once with key == "settings:bynk-lang/secret" && ttl == 1.day && value.startsWith("# The App's settings")
 	let row <- Deliveries.firstAs[Recorded](RECORDED, [])
 	expect row == Ok(Some(Recorded { state: "decoded", detail: None, unknown: "[]" }))
 }
@@ -262,7 +262,7 @@ case "a file GitHub won't give is every feature off, remembered for ten minutes,
 	// The read tries twice (the second with a fresh token); the second ask doesn't read.
 	expect GitHubHttp.get called 2 times
 	expect Tokens.putTtl called once
-	expect Tokens.putTtl called with key == "settings-unreadable:bynk-lang/secret" && ttlSeconds == 600
+	expect Tokens.putTtl called with key == "settings-unreadable:bynk-lang/secret" && ttl == 10.minutes
 	let row <- Deliveries.firstAs[Recorded](RECORDED, [])
 	expect row == Ok(Some(Recorded {
 		state: "unreadable",
@@ -321,7 +321,7 @@ case "a directory, a file over 1 MB, and bytes that aren't base64 or text are re
 		unknown: "[]",
 	}))
 	// None of those is cached as the file, but each is remembered for ten minutes.
-	expect Tokens.putTtl called 4 times with key == "settings-unreadable:bynk-lang/secret" && ttlSeconds == 600
+	expect Tokens.putTtl called 4 times with key == "settings-unreadable:bynk-lang/secret" && ttl == 10.minutes
 }
 
 // Mine.
@@ -430,7 +430,7 @@ case "a push to the default branch that changes the file drops the cache and rea
 	expect GitHubHttp.get called with url == PUSHED
 	expect LiveFeed.publishMaintainers called once with e.kind == "settings" && e.repo == "bynk-lang/secret" && e.status == "invalid"
 	// Kept only ten minutes, in case a later push's delivery came first.
-	expect Tokens.putTtl called with key == "settings:bynk-lang/secret" && ttlSeconds == 600 && value.startsWith("nudges:")
+	expect Tokens.putTtl called with key == "settings:bynk-lang/secret" && ttl == 10.minutes && value.startsWith("nudges:")
 	// The new file is what the next feature reads, from the cache.
 	let s <- settingsFor(42, "bynk-lang/secret")
 	expect s == offSettings()

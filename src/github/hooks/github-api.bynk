@@ -192,12 +192,10 @@ provides GitHubApi = GitHubRest given AppAuth, GitHubHttp {
 
 // One page of open pull requests after another, until a short page says it
 // was the last, or `MAX_PULL_PAGES` have been read.
-fn openPullsFrom(
-	installation: Int,
-	repo: String,
-	page: Int,
-	sofar: List[PullPayload]
-) -> Effect[Result[List[PullPayload], ApiFailure]] given AppAuth, GitHubHttp {
+fn openPullsFrom(installation: Int, repo: String, page: Int, sofar: List[PullPayload])
+	-> Effect[Result[List[PullPayload], ApiFailure]]
+	given AppAuth, GitHubHttp
+{
 	let url = "https://api.github.com/repos/\(repo)/pulls?state=open&per_page=\(PULL_PAGE)&page=\(page)"
 	let Ok(res) <- asApp(installation, (token) => GitHubHttp.get(token, url)) else match {
 		Err(why) => Effect.pure(Err(ApiFailure { status: None, message: why })),
@@ -226,12 +224,10 @@ fn openPullsFrom(
 // last (the listing is complete), or `MAX_ISSUE_PAGES` have been read (it may
 // not be). GitHub lists open pull requests here too (with `pull_request`
 // set); the caller leaves them out.
-fn openIssuesFrom(
-	installation: Int,
-	repo: String,
-	page: Int,
-	sofar: List[IssuePayload]
-) -> Effect[Result[IssueListing, ApiFailure]] given AppAuth, GitHubHttp {
+fn openIssuesFrom(installation: Int, repo: String, page: Int, sofar: List[IssuePayload])
+	-> Effect[Result[IssueListing, ApiFailure]]
+	given AppAuth, GitHubHttp
+{
 	let url = "https://api.github.com/repos/\(repo)/issues?state=open&per_page=\(ISSUE_PAGE)&page=\(page)"
 	let Ok(res) <- asApp(installation, (token) => GitHubHttp.get(token, url)) else match {
 		Err(why) => Effect.pure(Err(ApiFailure { status: None, message: why })),
@@ -316,10 +312,10 @@ const MAX_COMPARE_PAGES: Int = 5
 // (write access just approved, a token revoked): it is dropped and the call
 // made once more with a fresh one before giving up. Every GitHubApi call goes
 // through here.
-fn asApp(
-	installation: Int,
-	call: String -> Effect[Result[Response, String]]
-) -> Effect[Result[Response, String]] given AppAuth {
+fn asApp(installation: Int, call: String -> Effect[Result[Response, String]])
+	-> Effect[Result[Response, String]]
+	given AppAuth
+{
 	let Ok(token) <- AppAuth.token(installation) else match {
 		Err(why) => Effect.pure(Err(why)),
 	}

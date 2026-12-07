@@ -56,11 +56,10 @@ provides ReleaseNotes = ClaudeReleaseNotes given Deliveries, Logger, Clock, Secr
 }
 
 --- Records how a run ended in `actions`, and logs it.
-fn finishNotes(
-	delivery: String,
-	n: NotesRelease,
-	end: TriageEnd
-) -> Effect[()] given Deliveries, Logger {
+fn finishNotes(delivery: String, n: NotesRelease, end: TriageEnd)
+	-> Effect[()]
+	given Deliveries, Logger
+{
 	let recorded <- Deliveries.run(
 		"""
 		UPDATE actions SET status = ?2, detail = ?3, at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -80,9 +79,10 @@ One claimed run: skip a release that already has a `release_notes` proposal
 (a decline is final for it) or that shipped no recorded pull request; then
 ask Claude, render the notes and propose them.
 ---
-fn draftNotes(
-	n: NotesRelease
-) -> Effect[TriageEnd] given Deliveries, Logger, Clock, Secrets, AnthropicHttp, LiveFeed {
+fn draftNotes(n: NotesRelease)
+	-> Effect[TriageEnd]
+	given Deliveries, Logger, Clock, Secrets, AnthropicHttp, LiveFeed
+{
 	let Ok(earlier) <- Deliveries.first(
 		"SELECT id FROM proposals WHERE repo = ?1 AND kind = 'release_notes' AND target = ?2 LIMIT 1",
 		[Text(n.repo), Integer(n.releaseId)]

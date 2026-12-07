@@ -100,10 +100,10 @@ What approving proposal `p` asks of GitHub, made ready: for a `discussion`,
 the repository and category are looked up first, as the installation, so the
 action is the mutation itself. Every other kind is `actionOf`, as it is.
 ---
-fn prepareAction(
-	p: ClaimedProposal,
-	installation: Int
-) -> Effect[Result[ProposalAction, Unprepared]] given AppAuth, GitHubHttp {
+fn prepareAction(p: ClaimedProposal, installation: Int)
+	-> Effect[Result[ProposalAction, Unprepared]]
+	given AppAuth, GitHubHttp
+{
 	let true = p.kind == "discussion" else {
 		Effect.pure(actionOf(p.kind, p.payload, p.repo, p.target).mapErr((why) => Undecodable(why)))
 	}

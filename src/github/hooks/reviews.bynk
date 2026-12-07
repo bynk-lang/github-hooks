@@ -22,8 +22,8 @@ type ReviewCaps = {
 }
 
 fn reviewCaps() -> Effect[ReviewCaps] given Secrets {
-	let repoSet <- Secrets.get("CLAUDE_REVIEW_DAILY_CAP_REPO")
-	let totalSet <- Secrets.get("CLAUDE_REVIEW_DAILY_CAP_TOTAL")
+	let repoSet <- readSetting("CLAUDE_REVIEW_DAILY_CAP_REPO")
+	let totalSet <- readSetting("CLAUDE_REVIEW_DAILY_CAP_TOTAL")
 	Effect.pure(ReviewCaps {
 		repo: capOf(repoSet, REVIEW_CAP_REPO),
 		total: capOf(totalSet, REVIEW_CAP_TOTAL),
@@ -37,11 +37,10 @@ reviews at once can't both take the last one. `true` when it was claimed. A
 review makes many requests to Claude, so reviews have caps of their own
 rather than spending the per-call caps the other features share.
 ---
-fn claimReview(
-	repo: String,
-	day: String,
-	caps: ReviewCaps
-) -> Effect[Result[Bool, String]] given Deliveries {
+fn claimReview(repo: String, day: String, caps: ReviewCaps)
+	-> Effect[Result[Bool, String]]
+	given Deliveries
+{
 	let claimed <- Deliveries.first(
 		"""
 		INSERT INTO claude_reviews_daily (repo, day, reviews)

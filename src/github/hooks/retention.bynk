@@ -12,8 +12,8 @@ review-request tombstones older than a day (#68).
 scheduled time, so a run deletes against when it was due, not when it ran.
 ---
 service retention from cron {
-	on schedule("23 * * * *") (at: Int) -> Effect[Result[(), String]] given Deliveries, Logger {
-		let c = cutoffs(Instant.fromEpochMillis(at))
+	on schedule("23 * * * *") (at: Instant) -> Effect[Result[(), String]] given Deliveries, Logger {
+		let c = cutoffs(at)
 		// SQLite's `DELETE … LIMIT` is a compile-time option D1 doesn't promise,
 		// so each batch is chosen by rowid in a subquery on the time index.
 		let Ok(progress) <- Deliveries.run(
@@ -60,7 +60,7 @@ service retention from cron {
 		// delivery they guard against has arrived. A small table.
 		let Ok(settled) <- Deliveries.run(
 			"DELETE FROM pull_request_review_tombstones WHERE at < ?1",
-			[Text((Instant.fromEpochMillis(at) - 1.days).toIso())]
+			[Text((at - 1.day).toIso())]
 		) else match {
 			Err(e) => retentionFailed("review-request tombstones", e),
 		}
@@ -78,7 +78,7 @@ service retention from cron {
 		}
 		let Ok(claims) <- Deliveries.run(
 			"DELETE FROM claude_calls_daily WHERE day < ?1",
-			[Text((Instant.fromEpochMillis(at) - 7.days).toIso().slice(0, 10))]
+			[Text((at - 7.days).toIso().slice(0, 10))]
 		) else match {
 			Err(e) => retentionFailed("Claude daily claims", e),
 		}
@@ -103,24 +103,20 @@ service retention from cron {
 			  detail = CASE status WHEN 'running' THEN 'the reviewer stopped before it finished' ELSE 'it was never run' END
 			WHERE (status = 'running' AND started_at < ?2) OR (status = 'queued' AND requested_at < ?3)
 			""",
-			[
-				Text(Instant.fromEpochMillis(at).toIso()),
-				Text((Instant.fromEpochMillis(at) - 20.minutes).toIso()),
-				Text((Instant.fromEpochMillis(at) - 1.days).toIso()),
-			]
+			[Text(at.toIso()), Text((at - 20.minutes).toIso()), Text((at - 1.day).toIso())]
 		) else match {
 			Err(e) => retentionFailed("stuck reviews", e),
 		}
 		let Ok(reviewClaims) <- Deliveries.run(
 			"DELETE FROM claude_reviews_daily WHERE day < ?1",
-			[Text((Instant.fromEpochMillis(at) - 7.days).toIso().slice(0, 10))]
+			[Text((at - 7.days).toIso().slice(0, 10))]
 		) else match {
 			Err(e) => retentionFailed("review daily claims", e),
 		}
 		// Proposals (#88): a pending one past its wait expires, and decided
 		// ones go 90 days after the decision; the decisions stay audited in
 		// `maintainer_actions`.
-		let now = Instant.fromEpochMillis(at).toIso()
+		let now = at.toIso()
 		let Ok(lapsed) <- Deliveries.run(
 			"""
 			UPDATE proposals SET status = 'expired', decided_at = ?1, outcome = 'expired unanswered'

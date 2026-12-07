@@ -23,7 +23,7 @@ delivery id. The key is what makes a redelivery harmless.
 capability Deliveries = D1
 
 ---
-Installation tokens, cached for `TOKEN_CACHE_SECONDS` so a burst of deliveries
+Installation tokens, cached for `TOKEN_CACHE_TTL` so a burst of deliveries
 mints one token, not one each. Keyed `installation:<id>`. A token here is a
 credential: it expires within the hour and is never logged.
 

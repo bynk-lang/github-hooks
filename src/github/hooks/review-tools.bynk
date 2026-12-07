@@ -74,9 +74,10 @@ fn readingTools() -> List[AgentTool] {
 The pull request's changed files, at most `CHANGED_PAGE` (the review is
 skipped above that). Needs the App's **Pull requests: Read**.
 ---
-fn changedFiles(
-	p: ReviewPlace
-) -> Effect[Result[List[ChangedFile], String]] given AppAuth, GitHubHttp {
+fn changedFiles(p: ReviewPlace)
+	-> Effect[Result[List[ChangedFile], String]]
+	given AppAuth, GitHubHttp
+{
 	let url = "https://api.github.com/repos/\(p.repo)/pulls/\(p.number)/files?per_page=\(CHANGED_PAGE)"
 	let Ok(res) <- asApp(p.installation, (token) => GitHubHttp.get(token, url)) else match {
 		Err(why) => Effect.pure(Err(why)),
@@ -223,12 +224,10 @@ type DirEntry = {
 }
 
 --- `read_file`: the file at the head, numbered, from `fromLine` to `toLine` (at most `READ_LINES`).
-fn readFile(
-	p: ReviewPlace,
-	path: String,
-	fromLine: Option[Int],
-	toLine: Option[Int]
-) -> Effect[ToolResult] given AppAuth, GitHubHttp {
+fn readFile(p: ReviewPlace, path: String, fromLine: Option[Int], toLine: Option[Int])
+	-> Effect[ToolResult]
+	given AppAuth, GitHubHttp
+{
 	let Ok(at) = pathSegments(path) else match {
 		Err(why) => Effect.pure(ToolResult { content: why, isError: true }),
 	}
@@ -258,12 +257,9 @@ fn readFile(
 A file's lines from `fromLine` to `toLine`, numbered, from the contents API's answer:
 at most `READ_LINES` of them, with a header saying which and of how many.
 ---
-fn fileWindow(
-	path: String,
-	body: String,
-	fromLine: Option[Int],
-	toLine: Option[Int]
-) -> ToolResult {
+fn fileWindow(path: String, body: String, fromLine: Option[Int], toLine: Option[Int])
+	-> ToolResult
+{
 	let Ok(f) = Json.decode[FileContents](body) else {
 		ToolResult {
 			content: "\(path) is a directory: use list_directory.",

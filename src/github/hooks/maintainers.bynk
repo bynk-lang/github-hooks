@@ -1,6 +1,6 @@
 context github.hooks
 
-consumes bynk.cloudflare { SqlValue }
+consumes bynk.cloudflare { KvTtl, SqlValue }
 consumes bynk { Clock, Logger, Secrets }
 
 // Lets a maintainer request through (#53), within their per-login limit,
@@ -9,10 +9,10 @@ consumes bynk { Clock, Logger, Secrets }
 // member of the organisation (a kept answer first), else answers why not.
 // `who` is the token's subject, `login:version` (see `sessionOf`); `answer`
 // is given the login.
-fn forMaintainer[T](
-	who: String,
-	answer: String -> Effect[HttpResult[T]]
-) -> Effect[HttpResult[T]] given Deliveries, GitHubApi, Clock, Logger, MaintainerLimit {
+fn forMaintainer[T](who: String, answer: String -> Effect[HttpResult[T]])
+	-> Effect[HttpResult[T]]
+	given Deliveries, GitHubApi, Clock, Logger, MaintainerLimit
+{
 	let session = sessionOf(who)
 	let login = session.login
 	let allowed <- MaintainerLimit.allow("maintainer:\(login.toLower())")
@@ -82,7 +82,10 @@ fn shownNames(excluded: Option[String], everything: Bool) -> String {
 const ALL_REPOSITORIES: String = "*"
 
 // The repositories behind `GET /maintainers/repositories`, by name.
-fn shownRepositories() -> Effect[HttpResult[List[ShownRepository]]] given Deliveries, Logger, Secrets {
+fn shownRepositories()
+	-> Effect[HttpResult[List[ShownRepository]]]
+	given Deliveries, Logger, Secrets
+{
 	let Ok(rows) <- Deliveries.all("SELECT repo, public FROM repositories ORDER BY repo", []) else match {
 		Err(e) => {
 			let _ <- Logger.error("could not list repositories: \(sqlError(e))")
@@ -95,7 +98,7 @@ fn shownRepositories() -> Effect[HttpResult[List[ShownRepository]]] given Delive
 			ServerError("repositories did not decode")
 		},
 	}
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	Ok(listed.map((r) => ShownRepository {
 		repo: r.repo,
 		public: r.public == 1,
@@ -110,7 +113,7 @@ type RepositoryRow = {
 
 // A maintainer's figures (#53), shared: the same for every maintainer, so one
 // answer per route and query (`body`, the request as JSON) serves them all
-// for `FIGURES_CACHE_SECONDS`, and signed-in pages polling them don't each
+// for `FIGURES_CACHE_TTL`, and signed-in pages polling them don't each
 // become D1 reads. Only a success is kept. A kept answer is never decoded
 // into anything but the route's own type; one that won't decode is computed
 // again. Asked only past `forMaintainer`, so it never skips the membership
@@ -124,11 +127,10 @@ type RepositoryRow = {
 // board hears, makes every earlier answer unreachable, so a signed-in page's
 // refetch after it reads afresh, as the public one does at the edge. If the
 // generation can't be read, nothing is kept or reused.
-fn sharedFigures[T: Codable](
-	route: String,
-	body: String,
-	compute: () -> Effect[HttpResult[T]]
-) -> Effect[HttpResult[T]] given Tokens, Deliveries {
+fn sharedFigures[T: Codable](route: String, body: String, compute: () -> Effect[HttpResult[T]])
+	-> Effect[HttpResult[T]]
+	given Tokens, Deliveries
+{
 	let purges <- Deliveries.first(
 		"""
 		SELECT (SELECT at FROM edge_purge_slots WHERE slot = 'runs') || '/' || (SELECT at FROM hidden_changes WHERE slot = 'runs') AS runs,
@@ -166,7 +168,7 @@ fn sharedFigures[T: Codable](
 		None => {
 			let answer <- compute()
 			let _ <- match answer {
-				Ok(v) => Tokens.putTtl(key, Json.encode(v), FIGURES_CACHE_SECONDS),
+				Ok(v) => Tokens.putTtl(key, Json.encode(v), FIGURES_CACHE_TTL),
 				_ => Effect.pure(()),
 			}
 			Effect.pure(answer)
@@ -184,4 +186,4 @@ type PurgeGenerations = {
 // How long a maintainer's figures are shared: KV's shortest expiry. A live
 // change that purges the public routes moves on to a fresh key (see
 // `sharedFigures`), so this bounds only how long an unchanged answer is reused.
-const FIGURES_CACHE_SECONDS: Int = 60
+const FIGURES_CACHE_TTL: KvTtl = 60.seconds

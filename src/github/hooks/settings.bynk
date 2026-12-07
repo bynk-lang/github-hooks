@@ -1,6 +1,6 @@
 context github.hooks
 
-consumes bynk.cloudflare { SqlValue }
+consumes bynk.cloudflare { KvTtl, SqlValue }
 consumes bynk { Clock, Logger }
 
 ---
@@ -8,7 +8,7 @@ How long a repository's settings file is kept in `Tokens` once read: a day.
 A push to the default branch that touches the file drops it at once, so this
 is the backstop for a push the App never heard of.
 ---
-const SETTINGS_CACHE_SECONDS: Int = 86400
+const SETTINGS_CACHE_TTL: KvTtl = 1.day
 
 ---
 How long a read that may be out of date is kept: one of the commit a push
@@ -18,7 +18,7 @@ so a repository without the permission costs a read every ten minutes rather
 than on every feature's ask. KV keeps nothing for less
 than a minute.
 ---
-const SETTINGS_BRIEF_SECONDS: Int = 600
+const SETTINGS_BRIEF_TTL: KvTtl = 10.minutes
 
 --- Where a repository's settings file is cached in `Tokens`: its text, or `""` when it has none.
 fn settingsKey(repo: String) -> String {
@@ -34,14 +34,14 @@ fn unreadableKey(repo: String) -> String {
 The settings `repo`'s `.github/bynk-hooks.yml` gives (#88), as installation
 `installation` reads them: from `Tokens` when they're cached, otherwise from
 GitHub's default branch. A file the App couldn't read as text in the
-last `SETTINGS_BRIEF_SECONDS` isn't asked for again. Every feature is off for a repository with no file, an empty one, one
+last `SETTINGS_BRIEF_TTL` isn't asked for again. Every feature is off for a repository with no file, an empty one, one
 that's refused, or one GitHub won't give the App. Each feature asks for these
 when it needs them.
 ---
-fn settingsFor(
-	installation: Int,
-	repo: String
-) -> Effect[RepoSettings] given Tokens, Deliveries, Logger, Clock, AppAuth, GitHubHttp {
+fn settingsFor(installation: Int, repo: String)
+	-> Effect[RepoSettings]
+	given Tokens, Deliveries, Logger, Clock, AppAuth, GitHubHttp
+{
 	let cached <- Tokens.get(settingsKey(repo))
 	let Some(text) = cached else {
 		let refused <- Tokens.get(unreadableKey(repo))
@@ -65,16 +65,15 @@ for Mine. It reads the default branch, or commit `at` when given: a push's,
 since GitHub may briefly answer for a branch as it was before a push it has
 just announced.
 
-The file's text (or `""` for no file) is cached for `SETTINGS_CACHE_SECONDS`,
-or `SETTINGS_BRIEF_SECONDS` when read at a commit. A file GitHub won't give,
-or that isn't a file of text, is remembered for `SETTINGS_BRIEF_SECONDS`
+The file's text (or `""` for no file) is cached for `SETTINGS_CACHE_TTL`,
+or `SETTINGS_BRIEF_TTL` when read at a commit. A file GitHub won't give,
+or that isn't a file of text, is remembered for `SETTINGS_BRIEF_TTL`
 instead.
 ---
-fn fetchSettings(
-	installation: Int,
-	repo: String,
-	at: Option[String]
-) -> Effect[SettingsFile] given Tokens, Deliveries, Logger, Clock, AppAuth, GitHubHttp {
+fn fetchSettings(installation: Int, repo: String, at: Option[String])
+	-> Effect[SettingsFile]
+	given Tokens, Deliveries, Logger, Clock, AppAuth, GitHubHttp
+{
 	let pinned = match at {
 		Some(sha) => "?ref=\(sha)",
 		None => "",
@@ -101,11 +100,11 @@ fn fetchSettings(
 	}
 	let _ <- match fetched {
 		Ok(text) => Tokens.putTtl(settingsKey(repo), text, if at.isSome() {
-			SETTINGS_BRIEF_SECONDS
+			SETTINGS_BRIEF_TTL
 		} else {
-			SETTINGS_CACHE_SECONDS
+			SETTINGS_CACHE_TTL
 		}),
-		Err(_) => Tokens.putTtl(unreadableKey(repo), "", SETTINGS_BRIEF_SECONDS),
+		Err(_) => Tokens.putTtl(unreadableKey(repo), "", SETTINGS_BRIEF_TTL),
 	}
 	let _ <- recordSettings(repo, file)
 	Effect.pure(file)
@@ -210,10 +209,10 @@ any memory of a refusal) is dropped, and the file read again at once, at the
 pushed commit, so Mine shows a refused file while its author is still
 looking. Open maintainers' pages hear of it and reload Mine.
 ---
-fn rereadSettings(
-	d: Delivery,
-	body: Bytes
-) -> Effect[()] given Tokens, Deliveries, Logger, Clock, AppAuth, GitHubHttp, LiveFeed {
+fn rereadSettings(d: Delivery, body: Bytes)
+	-> Effect[()]
+	given Tokens, Deliveries, Logger, Clock, AppAuth, GitHubHttp, LiveFeed
+{
 	let Some(pushed) = settingsPushed(body) else { Effect.pure(()) }
 	let _ <- Tokens.delete(settingsKey(pushed.repo))
 	let _ <- Tokens.delete(unreadableKey(pushed.repo))
@@ -271,9 +270,10 @@ unreadable, or with keys the App ignored, as read in the last
 repository nothing asks about any more: one the App was removed from, or
 that was renamed or deleted.
 ---
-fn settingsProblems(
-	now: Instant
-) -> Effect[Result[List[SettingsProblem], String]] given Deliveries {
+fn settingsProblems(now: Instant)
+	-> Effect[Result[List[SettingsProblem], String]]
+	given Deliveries
+{
 	let rows <- Deliveries.all(
 		"""
 		SELECT repo, state, detail, unknown, read_at FROM repo_settings

@@ -412,13 +412,9 @@ case "a delivery to /github triages after it is answered" {
 // One author's share of the cap.
 
 --- `n` earlier deliveries in `repo` from `sender` at `at`, each triaged (`id` prefixed by `tag`).
-fn triagedBefore(
-	tag: String,
-	repo: String,
-	sender: String,
-	at: String,
-	n: Int
-) -> List[SqlStatement] {
+fn triagedBefore(tag: String, repo: String, sender: String, at: String, n: Int)
+	-> List[SqlStatement]
+{
 	let none: List[SqlStatement] = []
 	if n <= 0 {
 		none

@@ -75,14 +75,9 @@ fn hosts() -> List[SqlStatement] {
 }
 
 --- A merged pull request in `repo`, opened at `opened` and merged at `merged`.
-fn merged(
-	repo: String,
-	number: Int,
-	title: String,
-	author: String,
-	opened: String,
-	merged: String
-) -> SqlStatement {
+fn merged(repo: String, number: Int, title: String, author: String, opened: String, merged: String)
+	-> SqlStatement
+{
 	SqlStatement {
 		sql: """
 			INSERT INTO pull_requests (repo, number, title, author, author_is_bot, base, head, draft, state, opened_at, merged_at, closed_at, updated_at)
@@ -222,7 +217,7 @@ case "Monday's run proposes the week's summary to the repository that turns it o
 	stub AnthropicHttp.post(_, _, _) returns replying(WRITTEN)
 	let seeded <- Deliveries.batch(busyWeek())
 	expect seeded is Ok(_)
-	let ran <- nudges.schedule("43 7 * * 1-5", MONDAY)
+	let ran <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(MONDAY))
 	expect ran == Ok(())
 	let p <- Deliveries.select[Summarised](SUMMARISED, [])
 	expect p == Ok([
@@ -397,7 +392,7 @@ case "a cap reached asks nothing, and fails the run" {
 		)
 	)
 	expect seeded is Ok(_)
-	let ran <- nudges.schedule("43 7 * * 1-5", MONDAY)
+	let ran <- nudges.schedule("43 7 * * 1-5", Instant.fromEpochMillis(MONDAY))
 	expect ran == Err("weekly summary: bynk-lang/github-hooks: the repository daily cap on Claude calls is reached")
 	expect AnthropicHttp.post never called
 }

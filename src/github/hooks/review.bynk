@@ -107,11 +107,10 @@ membership is private as a `CONTRIBUTOR`, so the association alone would
 miss them. An answer is kept for a day; one GitHub can't give counts as
 not a member.
 ---
-fn authorReviewed(
-	authors: String,
-	installation: Int,
-	p: Readied
-) -> Effect[Bool] given Deliveries, GitHubApi, Clock, Logger {
+fn authorReviewed(authors: String, installation: Int, p: Readied)
+	-> Effect[Bool]
+	given Deliveries, GitHubApi, Clock, Logger
+{
 	let true = !reviewsAuthor(authors, p.association) else { Effect.pure(true) }
 	let true = authors != "all" else { Effect.pure(true) }
 	let org = p.repo.split("/").get(0).getOrElse("")
@@ -190,7 +189,11 @@ const REVIEW_MAX_FINDINGS: Int = 30
 
 --- The queue's consumer: one review a message.
 service reviewer from queue("github-hooks-reviews") {
-	on message(job: ReviewJob) -> Effect[QueueResult] given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, GitHubApi, AnthropicHttp {
+	on message(job: ReviewJob)
+		-> Effect[QueueResult]
+		by Producer
+		given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, GitHubApi, AnthropicHttp
+	{
 		let verdict <- runReview(job)
 		match verdict {
 			ReviewDone => Ack,
@@ -223,7 +226,10 @@ that may pass (GitHub unreachable) gives the row back and retries the
 message; once Claude has been asked, the review ends, whatever happens, and
 the message is acknowledged, so a review is never paid for twice.
 ---
-fn runReview(job: ReviewJob) -> Effect[ReviewVerdict] given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, GitHubApi, AnthropicHttp {
+fn runReview(job: ReviewJob)
+	-> Effect[ReviewVerdict]
+	given Deliveries, Logger, Clock, Secrets, Tokens, AppAuth, GitHubHttp, GitHubApi, AnthropicHttp
+{
 	let now <- Clock.now()
 	let Ok(row) <- Deliveries.first(
 		"""
@@ -418,12 +424,10 @@ fn giveBack(review: Int, why: String) -> Effect[ReviewVerdict] given Deliveries,
 }
 
 --- Ends a review's row with `status`, why, and how many requests it made.
-fn endReview(
-	review: Int,
-	status: String,
-	detail: String,
-	turns: Option[Int]
-) -> Effect[()] given Deliveries, Logger, Clock {
+fn endReview(review: Int, status: String, detail: String, turns: Option[Int])
+	-> Effect[()]
+	given Deliveries, Logger, Clock
+{
 	let now <- Clock.now()
 	let Ok(_) <- Deliveries.run(
 		"UPDATE reviews SET status = ?2, detail = ?3, turns = ?4, finished_at = ?5 WHERE id = ?1",
@@ -438,10 +442,10 @@ fn endReview(
 The repository's own review notes, from the file its settings name on the
 default branch, cut at `GUIDELINES_LIMIT`; `None` when it can't be read.
 ---
-fn readGuidelines(
-	p: ReviewPlace,
-	path: String
-) -> Effect[Option[String]] given AppAuth, GitHubHttp, Logger {
+fn readGuidelines(p: ReviewPlace, path: String)
+	-> Effect[Option[String]]
+	given AppAuth, GitHubHttp, Logger
+{
 	let Ok(at) = pathSegments(path) else { Effect.pure(None) }
 	let url = "https://api.github.com/repos/\(p.repo)/contents/\(at)"
 	let Ok(res) <- asApp(p.installation, (token) => GitHubHttp.get(token, url)) else {
@@ -493,11 +497,10 @@ const SUBMIT_REVIEW: AgentTool = AgentTool {
 }
 
 --- Runs one of the reading tools for Claude.
-fn runReviewTool(
-	p: ReviewPlace,
-	changed: List[ChangedFile],
-	call: ToolCall[ReviewInput]
-) -> Effect[ToolResult] given AppAuth, GitHubHttp {
+fn runReviewTool(p: ReviewPlace, changed: List[ChangedFile], call: ToolCall[ReviewInput])
+	-> Effect[ToolResult]
+	given AppAuth, GitHubHttp
+{
 	let i = call.input.getOrElse(ReviewInput {})
 	let path = i.path.getOrElse("")
 	match call.name {
@@ -849,7 +852,7 @@ fn postReview(
 			Integer(posted),
 			Integer(turns),
 			Text(now.toIso()),
-			text(detail),
+			textOrNull(detail),
 			Integer(resolved),
 		]
 	)

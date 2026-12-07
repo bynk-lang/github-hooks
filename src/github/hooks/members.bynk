@@ -6,11 +6,10 @@ consumes bynk { Clock }
 
 // Whether `login` belongs to `org`, from an answer GitHub gave in the last
 // `MEMBER_RECHECK`, or else from GitHub (and then kept).
-fn orgMember(
-	installation: Int,
-	org: String,
-	login: String
-) -> Effect[Result[Bool, String]] given Deliveries, GitHubApi, Clock {
+fn orgMember(installation: Int, org: String, login: String)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, GitHubApi, Clock
+{
 	let known <- recentMember(org, login)
 	let None = known else { Effect.pure(Ok(known == Some(true))) }
 	askMember(installation, org, login)
@@ -18,11 +17,10 @@ fn orgMember(
 
 // Whether `login` belongs to `org`, asked of GitHub now, and kept for
 // `orgMember` and `recentMember`.
-fn askMember(
-	installation: Int,
-	org: String,
-	login: String
-) -> Effect[Result[Bool, String]] given Deliveries, GitHubApi, Clock {
+fn askMember(installation: Int, org: String, login: String)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, GitHubApi, Clock
+{
 	let who = login.toLower()
 	let now <- Clock.now()
 	let Ok(member) <- GitHubApi.isMember(installation, org, login) else match {
@@ -41,7 +39,7 @@ fn askMember(
 }
 
 // How long GitHub's answer on organisation membership is reused.
-const MEMBER_RECHECK: Duration = 1.days
+const MEMBER_RECHECK: Duration = 1.day
 
 --- A user's membership of an organisation, as GitHub's `GET /orgs/{org}/memberships/{user}` describes it: `active` or `pending`.
 type OrgMembership = {
@@ -55,10 +53,10 @@ type CachedMember = {
 
 // A 403's body: a code, and why, as JSON.
 fn refusal403(code: String, message: String) -> Bytes {
-	Bytes.fromUtf8(Json.encode(Refusal { error: code, message: message }))
+	Bytes.fromUtf8(Json.encode(MemberRefusal { error: code, message: message }))
 }
 
-type Refusal = {
+type MemberRefusal = {
 	error: String,
 	message: String,
 }
@@ -83,10 +81,10 @@ fn recentMember(org: String, login: String) -> Effect[Option[Bool]] given Delive
 // in does, so a token is never issued on a kept answer; otherwise an answer
 // kept in the last `MEMBER_RECHECK` settles it without an installation. The
 // answer is kept either way.
-fn maintainerMember(
-	login: String,
-	fresh: Bool
-) -> Effect[Result[Bool, String]] given Deliveries, GitHubApi, Clock {
+fn maintainerMember(login: String, fresh: Bool)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, GitHubApi, Clock
+{
 	let known: Option[Bool] <- if fresh {
 		Effect.pure(None)
 	} else {
