@@ -12,13 +12,14 @@ Repositories in `DASHBOARD_EXCLUDE` are skipped. One repository failing
 doesn't stop the others; the run then fails, naming each.
 ---
 service pullSync from cron {
-	on schedule("41 4 * * *") (
-		at: Int
-	) -> Effect[Result[(), String]] given Deliveries, Logger, Secrets, GitHubApi {
+	on schedule("41 4 * * *") (at: Instant)
+		-> Effect[Result[(), String]]
+		given Deliveries, Logger, Secrets, GitHubApi
+	{
 		let Ok(targets) <- syncTargets() else match {
 			Err(why) => syncFailed(why),
 		}
-		let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+		let excluded <- readSetting("DASHBOARD_EXCLUDE")
 		let results <- targets.filter((t) => !allows(excluded, t.repo)).traverseAll((t) => syncRepo(
 			t
 		))
@@ -38,13 +39,14 @@ failing doesn't stop the others; the run then fails, naming each. Six minutes
 after the release sync.
 ---
 service issueSync from cron {
-	on schedule("53 4 * * *") (
-		at: Int
-	) -> Effect[Result[(), String]] given Deliveries, Logger, Secrets, GitHubApi, Clock {
+	on schedule("53 4 * * *") (at: Instant)
+		-> Effect[Result[(), String]]
+		given Deliveries, Logger, Secrets, GitHubApi, Clock
+	{
 		let Ok(targets) <- syncTargets() else match {
 			Err(why) => syncFailed(why),
 		}
-		let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+		let excluded <- readSetting("DASHBOARD_EXCLUDE")
 		let results <- targets
 			.filter((t) => !allows(excluded, t.repo))
 			.traverseAll((t) => syncIssues(t))
@@ -65,13 +67,14 @@ at most `MAX_RELEASE_REPAIRS` a run), as a `released` delivery would have.
 Six minutes after the pull request sync, so its merges are in.
 ---
 service releaseSync from cron {
-	on schedule("47 4 * * *") (
-		at: Int
-	) -> Effect[Result[(), String]] given Deliveries, Logger, Secrets, Clock, GitHubApi {
+	on schedule("47 4 * * *") (at: Instant)
+		-> Effect[Result[(), String]]
+		given Deliveries, Logger, Secrets, Clock, GitHubApi
+	{
 		let Ok(targets) <- syncTargets() else match {
 			Err(why) => syncFailed(why),
 		}
-		let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+		let excluded <- readSetting("DASHBOARD_EXCLUDE")
 		let results <- targets
 			.filter((t) => !allows(excluded, t.repo))
 			.traverseAll((t) => syncReleases(t))
@@ -110,9 +113,10 @@ fn syncTargets() -> Effect[Result[List[SyncTarget], String]] given Deliveries {
 // longer has), then matches the final releases not yet matched. A repository
 // that can't be synced for good is skipped with a warning, as the pull
 // request sync does.
-fn syncReleases(
-	t: SyncTarget
-) -> Effect[Result[(), String]] given Deliveries, Logger, Clock, GitHubApi {
+fn syncReleases(t: SyncTarget)
+	-> Effect[Result[(), String]]
+	given Deliveries, Logger, Clock, GitHubApi
+{
 	let Some(installation) = t.installation else {
 		syncSkipped("\(t.repo): no installation has delivered for it; releases skipped")
 	}
@@ -200,7 +204,7 @@ fn syncReleases(
 	let _ <- Logger.info(
 		"release sync: \(t.repo) has \(listing.releases.length()) releases, \(matched) matched\(if failed.length() > 0 { ", \(failed.length()) failed" } else { "" })"
 	)
-	let true = failed.length() == 0 else { Effect.pure(Err("\(t.repo): \(joined(failed, "; "))")) }
+	let true = failed.length() == 0 else { syncFailed("\(t.repo): \(joined(failed, "; "))") }
 	Effect.pure(Ok(()))
 }
 
@@ -232,12 +236,10 @@ fn noPrevious(repo: String, tag: String) -> Effect[Result[Bool, String]] given D
 
 // A repository's releases, a page at a time, until a short page says every
 // one has been read, or `MAX_RELEASE_PAGES` have been.
-fn listReleases(
-	installation: Int,
-	repo: String,
-	page: Int,
-	sofar: List[ReleasePayload]
-) -> Effect[Result[ReleaseListing, ApiFailure]] given GitHubApi {
+fn listReleases(installation: Int, repo: String, page: Int, sofar: List[ReleasePayload])
+	-> Effect[Result[ReleaseListing, ApiFailure]]
+	given GitHubApi
+{
 	let Ok(listed) <- GitHubApi.releases(installation, repo, page) else match {
 		Err(f) => Effect.pure(Err(f)),
 	}
@@ -330,7 +332,7 @@ fn syncRepo(t: SyncTarget) -> Effect[Result[(), String]] given Deliveries, Logge
 	let _ <- Logger.info(
 		"pull request sync: \(t.repo) has \(open.length()) open, \(repaired) repaired\(if failed.length() > 0 { ", \(failed.length()) failed" } else { "" })"
 	)
-	let true = failed.length() == 0 else { Effect.pure(Err("\(t.repo): \(joined(failed, "; "))")) }
+	let true = failed.length() == 0 else { syncFailed("\(t.repo): \(joined(failed, "; "))") }
 	Effect.pure(Ok(()))
 }
 
@@ -338,11 +340,10 @@ fn syncRepo(t: SyncTarget) -> Effect[Result[(), String]] given Deliveries, Logge
 // on its own and save it as it now is. `true` when that moved it out of
 // `open`. One GitHub no longer has (moved with a transferred repository, or
 // removed) is marked `gone`, so it leaves the open set and the repair window.
-fn repair(
-	installation: Int,
-	repo: String,
-	number: Int
-) -> Effect[Result[Bool, String]] given Deliveries, GitHubApi {
+fn repair(installation: Int, repo: String, number: Int)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, GitHubApi
+{
 	let Ok(pr) <- GitHubApi.pull(installation, repo, number) else match {
 		Err(f) => if isGone(f) { markGone(repo, number) } else { Effect.pure(Err(f.message)) },
 	}
@@ -371,9 +372,10 @@ fn markGone(repo: String, number: Int) -> Effect[Result[Bool, String]] given Del
 // follows the same rules as a delivery (`issueStatements`): a listing older
 // than the row changes nothing. A repository that can't be synced for good is
 // skipped with a warning, as the pull request sync does.
-fn syncIssues(
-	t: SyncTarget
-) -> Effect[Result[(), String]] given Deliveries, Logger, GitHubApi, Clock {
+fn syncIssues(t: SyncTarget)
+	-> Effect[Result[(), String]]
+	given Deliveries, Logger, GitHubApi, Clock
+{
 	let Some(installation) = t.installation else {
 		syncSkipped("\(t.repo): no installation has delivered for it; issues skipped")
 	}
@@ -438,7 +440,7 @@ fn syncIssues(
 	let _ <- Logger.info(
 		"issue sync: \(t.repo) has \(open.length()) open, \(repaired) repaired\(if failed.length() > 0 { ", \(failed.length()) failed" } else { "" })"
 	)
-	let true = failed.length() == 0 else { Effect.pure(Err("\(t.repo): \(joined(failed, "; "))")) }
+	let true = failed.length() == 0 else { syncFailed("\(t.repo): \(joined(failed, "; "))") }
 	Effect.pure(Ok(()))
 }
 
@@ -451,11 +453,10 @@ fn syncIssues(
 // rename, left for the new name's own sync (a renamed repository with nothing
 // open gets this far, as its empty listing names no repository). One GitHub
 // no longer has at all (404 or 410: deleted) becomes a `deleted` tombstone.
-fn repairIssue(
-	installation: Int,
-	repo: String,
-	number: Int
-) -> Effect[Result[Bool, String]] given Deliveries, Logger, GitHubApi, Clock {
+fn repairIssue(installation: Int, repo: String, number: Int)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, Logger, GitHubApi, Clock
+{
 	let Ok(i) <- GitHubApi.issue(installation, repo, number) else match {
 		Err(f) => if isGone(f) {
 			removeIssue(repo, number, "deleted")
@@ -480,11 +481,10 @@ fn repairIssue(
 
 // Makes an open issue a tombstone (`deleted` or `transferred`), with no labels,
 // as the delivery saying so would have.
-fn removeIssue(
-	repo: String,
-	number: Int,
-	how: String
-) -> Effect[Result[Bool, String]] given Deliveries {
+fn removeIssue(repo: String, number: Int, how: String)
+	-> Effect[Result[Bool, String]]
+	given Deliveries
+{
 	let Ok(_) <- Deliveries.batch([
 		SqlStatement {
 			sql: "UPDATE issues SET state = ?3 WHERE repo = ?1 AND number = ?2 AND state = 'open'",

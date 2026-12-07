@@ -8,24 +8,24 @@ const MAX_OPEN_PULLS: Int = 500
 
 // How long an enqueue still means "in the merge queue" without a dequeue: far
 // past any merge-queue run, so only a lost `dequeued` delivery reaches it.
-const QUEUE_TIMEOUT: Duration = 1.days
+const QUEUE_TIMEOUT: Duration = 1.day
 
 // /metrics/prs's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsPrs(
-	query: PrQuery,
-	everything: Bool
-) -> Effect[HttpResult[PrMetrics]] given Deliveries, Logger, Clock, Secrets {
+fn metricsPrs(query: PrQuery, everything: Bool)
+	-> Effect[HttpResult[PrMetrics]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let true = query.days == 7 || query.days == 30 || query.days == 90 else {
 		BadRequest("days must be 7, 30 or 90")
 	}
 	let now <- Clock.now()
 	let since = now - Duration.millis(query.days * 86_400_000)
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	let window = [
 		Text(since.toIso()),
 		Text(now.toIso()),
-		text(query.repo.map((r) => "\(r)")),
+		textOrNull(query.repo.map((r) => "\(r)")),
 		Text(shownNames(excluded, everything)),
 	]
 	// Each read is a literal (Bynk checks SQL at compile time), chosen by
@@ -220,12 +220,12 @@ fn metricsPrs(
 
 // /metrics/prs/open's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsPrsOpen(
-	query: NowQuery,
-	everything: Bool
-) -> Effect[HttpResult[PrsOpen]] given Deliveries, Logger, Clock, Secrets {
+fn metricsPrsOpen(query: NowQuery, everything: Bool)
+	-> Effect[HttpResult[PrsOpen]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let now <- Clock.now()
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	let Ok(rows) <- Deliveries.all(
 		"""
 		WITH shown AS (
@@ -253,7 +253,7 @@ fn metricsPrsOpen(
 		LIMIT ?4
 		""",
 		[
-			text(query.repo.map((r) => "\(r)")),
+			textOrNull(query.repo.map((r) => "\(r)")),
 			Text((now - 7.days).toIso()),
 			Text((now - QUEUE_TIMEOUT).toIso()),
 			Integer(MAX_OPEN_PULLS),

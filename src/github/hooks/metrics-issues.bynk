@@ -5,20 +5,20 @@ consumes bynk { Clock, Logger, Secrets }
 
 // /metrics/issues's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsIssues(
-	query: IssueQuery,
-	everything: Bool
-) -> Effect[HttpResult[IssueMetrics]] given Deliveries, Logger, Clock, Secrets {
+fn metricsIssues(query: IssueQuery, everything: Bool)
+	-> Effect[HttpResult[IssueMetrics]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let true = query.days == 7 || query.days == 30 || query.days == 90 else {
 		BadRequest("days must be 7, 30 or 90")
 	}
 	let now <- Clock.now()
 	let since = now - Duration.millis(query.days * 86_400_000)
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	let window = [
 		Text(since.toIso()),
 		Text(now.toIso()),
-		text(query.repo.map((r) => "\(r)")),
+		textOrNull(query.repo.map((r) => "\(r)")),
 		Text(shownNames(excluded, everything)),
 	]
 	let reads <- [0, 1, 2, 3].parTraverseAll(
@@ -192,13 +192,13 @@ fn metricsIssues(
 
 // /metrics/issues/open's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsIssuesOpen(
-	query: NowQuery,
-	everything: Bool
-) -> Effect[HttpResult[IssuesOpen]] given Deliveries, Logger, Clock, Secrets {
+fn metricsIssuesOpen(query: NowQuery, everything: Bool)
+	-> Effect[HttpResult[IssuesOpen]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let now <- Clock.now()
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
-	let repo = text(query.repo.map((r) => "\(r)"))
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
+	let repo = textOrNull(query.repo.map((r) => "\(r)"))
 	let staleBefore = Text((now - ISSUE_STALE).toIso())
 	let reads <- [0, 1].parTraverseAll(
 		(read) => match read {
@@ -224,7 +224,7 @@ fn metricsIssuesOpen(
 				""",
 				[
 					repo,
-					Text((now - 1.days).toIso()),
+					Text((now - 1.day).toIso()),
 					Text((now - 7.days).toIso()),
 					Text((now - 30.days).toIso()),
 					staleBefore,

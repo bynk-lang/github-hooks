@@ -1,5 +1,7 @@
 commons github.app
 
+consumes bynk.cloudflare { KvTtl }
+
 ---
 What the App sends GitHub to prove it is the App: an RS256 JWT's signing input,
 `base64url(header).base64url(claims)`. GitHub accepts `iat` up to 60 seconds in
@@ -49,7 +51,7 @@ type InstallationToken = {
 How long a token is cached: 55 minutes of the hour GitHub gives it, so a cached
 token always has at least five minutes left when it is used.
 ---
-const TOKEN_CACHE_SECONDS: Int = 3300
+const TOKEN_CACHE_TTL: KvTtl = 55.minutes
 
 ---
 The headers every GitHub REST call carries. GitHub refuses a request without a

@@ -21,6 +21,13 @@ service live from websocket(in: LiveHello, out: LiveEvent) {
 		let _ <- LiveBoard(board).join(client, board, connection)
 	}
 
+	// A page sends nothing, so a frame is ignored. The handler is here because
+	// without one Bynk 0.909.1's system test harness doesn't type-check: it
+	// calls an encoder for `LiveHello` that nothing emits.
+	on message(frame: LiveHello) -> Effect[()] by v: Visitor {
+		Effect.pure(())
+	}
+
 	on close(board: LiveBoardKey, client: LiveClient) -> Effect[()] by v: Visitor {
 		let _ <- LiveBoard(board).leave(client)
 	}

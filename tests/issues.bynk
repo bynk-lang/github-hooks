@@ -77,13 +77,9 @@ The comment delivery with the comment by `login` (an account of `kind`, `User`
 or `Bot`, with `association` to the repository) at `at`, and the delivery's
 `action`.
 ---
-fn commentBy(
-	action: String,
-	login: String,
-	kind: String,
-	association: String,
-	at: String
-) -> Bytes {
+fn commentBy(action: String, login: String, kind: String, association: String, at: String)
+	-> Bytes
+{
 	Bytes.fromUtf8(
 		commented
 			.replace("\"action\": \"created\"", "\"action\": \"\(action)\"")

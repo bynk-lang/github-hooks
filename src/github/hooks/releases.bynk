@@ -24,10 +24,10 @@ fn recordTag(d: Delivery, body: Bytes) -> Effect[()] given Deliveries, Logger {
 // so lead times don't shift, but not shown); any other creates or refreshes
 // it, and one that publishes a final release matches what it shipped, then
 // may have notes drafted from it (#110).
-fn recordRelease(
-	d: Delivery,
-	body: Bytes
-) -> Effect[()] given Deliveries, Logger, GitHubApi, ReleaseNotes {
+fn recordRelease(d: Delivery, body: Bytes)
+	-> Effect[()]
+	given Deliveries, Logger, GitHubApi, ReleaseNotes
+{
 	let Ok(r) = releaseOf(body) else match {
 		Err(why) => Logger.error("could not read release from \(d.id): \(why)"),
 	}
@@ -72,11 +72,10 @@ fn recordRelease(
 // arrive alongside, before the matching has finished, and aren't told. A
 // pre-release, which ships nothing, is told on `prereleased`, and any release
 // on `deleted`.
-fn releaseChanged(
-	d: Delivery,
-	body: Bytes,
-	fresh: Bool
-) -> Effect[Option[LiveEvent]] given Deliveries, Logger, GitHubApi, ReleaseNotes {
+fn releaseChanged(d: Delivery, body: Bytes, fresh: Bool)
+	-> Effect[Option[LiveEvent]]
+	given Deliveries, Logger, GitHubApi, ReleaseNotes
+{
 	let nothing: Option[LiveEvent] = None
 	let _ <- recordRelease(d, body)
 	let true = fresh else { Effect.pure(nothing) }
@@ -90,10 +89,10 @@ fn releaseChanged(
 // before it, then matches what it shipped (`matchRelease`), answering whether
 // it was. A repository's first release has nothing to compare against, so it
 // stays unmatched.
-fn shipRelease(
-	installation: Int,
-	r: ReleaseFact
-) -> Effect[Result[Bool, String]] given Deliveries, Logger, GitHubApi {
+fn shipRelease(installation: Int, r: ReleaseFact)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, Logger, GitHubApi
+{
 	let Ok(found) <- previousRelease(installation, r, 1, []) else match {
 		Err(f) => Effect.pure(Err(f.message)),
 	}
@@ -143,11 +142,11 @@ fn releaseStatement(r: ReleaseFact) -> SqlStatement {
 			Text(r.repo),
 			Text(r.tag),
 			Integer(r.releaseId),
-			text(r.name),
+			textOrNull(r.name),
 			Boolean(r.draft),
 			Boolean(r.prerelease),
 			Text(r.createdAt),
-			text(r.publishedAt),
+			textOrNull(r.publishedAt),
 			Boolean(r.authorIsBot),
 		],
 	}
@@ -160,11 +159,10 @@ fn releaseStatement(r: ReleaseFact) -> SqlStatement {
 // `previous` was published after pull requests began to be recorded: before
 // that, some of what `r` shipped was never recorded, and a count would be
 // short. Its PRs are marked either way, for their lead times.
-fn matchRelease(
-	installation: Int,
-	r: ReleaseFact,
-	previous: ReleaseAt
-) -> Effect[Result[Bool, String]] given Deliveries, Logger, GitHubApi {
+fn matchRelease(installation: Int, r: ReleaseFact, previous: ReleaseAt)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, Logger, GitHubApi
+{
 	let Ok(c) <- GitHubApi.compare(installation, r.repo, previous.tag, r.tag) else match {
 		Err(f) => if isGone(f) { compareGone(r, previous, f) } else { Effect.pure(Err(f.message)) },
 	}
@@ -193,7 +191,7 @@ fn matchRelease(
 				params: [
 					Text(r.repo),
 					Text(r.tag),
-					text(r.publishedAt),
+					textOrNull(r.publishedAt),
 					Text(Json.encode(shipped.shas)),
 					Text(Json.encode(shipped.numbers)),
 				],
@@ -219,11 +217,10 @@ fn matchRelease(
 // A comparison GitHub no longer has (a tag deleted from git while its release
 // remains) will never succeed: record the previous release, leave `shipped`
 // unknown, and warn, so the release stops being retried.
-fn compareGone(
-	r: ReleaseFact,
-	previous: ReleaseAt,
-	f: ApiFailure
-) -> Effect[Result[Bool, String]] given Deliveries, Logger {
+fn compareGone(r: ReleaseFact, previous: ReleaseAt, f: ApiFailure)
+	-> Effect[Result[Bool, String]]
+	given Deliveries, Logger
+{
 	let _ <- Logger.warn(
 		"\(r.repo) \(r.tag): GitHub can no longer compare it with \(previous.tag); its pull requests are left unknown (\(f.message))"
 	)
@@ -262,12 +259,10 @@ type RecordingSince = {
 // short page means every release has been seen, so finding none there means
 // `r` is the repository's first; reaching `MAX_RELEASE_PAGES` without one
 // leaves it unknown.
-fn previousRelease(
-	installation: Int,
-	r: ReleaseFact,
-	page: Int,
-	sofar: List[ReleasePayload]
-) -> Effect[Result[PreviousRelease, ApiFailure]] given GitHubApi {
+fn previousRelease(installation: Int, r: ReleaseFact, page: Int, sofar: List[ReleasePayload])
+	-> Effect[Result[PreviousRelease, ApiFailure]]
+	given GitHubApi
+{
 	let Ok(listed) <- GitHubApi.releases(installation, r.repo, page) else match {
 		Err(f) => Effect.pure(Err(f)),
 	}

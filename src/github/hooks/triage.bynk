@@ -48,8 +48,8 @@ provides Triage = ClaudeTriage given Deliveries, Logger, Clock, Secrets, Tokens,
 		let true = claim.changes == 1 else {
 			Logger.info("triage for \(d.id) already done or in progress")
 		}
-		let ended <- triageIssue(d.id, installation, issue, settings.triage.labels)
-		finishTriage(d.id, issue, ended)
+		let outcome <- triageIssue(d.id, installation, issue, settings.triage.labels)
+		finishTriage(d.id, issue, outcome)
 	}
 }
 
@@ -68,11 +68,10 @@ fn mayRetry(detail: String) -> Effect[TriageEnd] {
 }
 
 --- Records how a run ended in `actions`, and logs it.
-fn finishTriage(
-	delivery: String,
-	issue: TriageIssue,
-	end: TriageEnd
-) -> Effect[()] given Deliveries, Logger {
+fn finishTriage(delivery: String, issue: TriageIssue, end: TriageEnd)
+	-> Effect[()]
+	given Deliveries, Logger
+{
 	let recorded <- Deliveries.run(
 		"""
 		UPDATE actions SET status = ?2, detail = ?3, at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -94,7 +93,10 @@ One claimed run (`delivery`'s): skip an issue whose author has had
 the repository has, keep the allowed ones, ask Claude, and propose what comes
 back within them.
 ---
-fn triageIssue(delivery: String, installation: Int, issue: TriageIssue, allowed: List[String]) -> Effect[TriageEnd] given Deliveries, Logger, Clock, Secrets, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed {
+fn triageIssue(delivery: String, installation: Int, issue: TriageIssue, allowed: List[String])
+	-> Effect[TriageEnd]
+	given Deliveries, Logger, Clock, Secrets, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed
+{
 	let now <- Clock.now()
 	let Ok(lately) <- Deliveries.first(
 		"""
@@ -104,7 +106,7 @@ fn triageIssue(delivery: String, installation: Int, issue: TriageIssue, allowed:
 		WHERE d.repo = ?1 COLLATE NOCASE AND d.sender = ?2 COLLATE NOCASE
 		  AND d.received_at >= ?3 AND d.id != ?4
 		""",
-		[Text(issue.repo), Text(issue.author), Text((now - 1.days).toIso()), Text(delivery)]
+		[Text(issue.repo), Text(issue.author), Text((now - 1.day).toIso()), Text(delivery)]
 	) else match {
 		Err(e) => mayRetry("could not count the author's triages: \(sqlError(e))"),
 	}
@@ -238,10 +240,10 @@ type RepoLabel = {
 const LABEL_PAGE: Int = 100
 
 --- The repository's labels, with their descriptions, as the installation reads them.
-fn repoLabels(
-	installation: Int,
-	repo: String
-) -> Effect[Result[List[RepoLabel], String]] given AppAuth, GitHubHttp {
+fn repoLabels(installation: Int, repo: String)
+	-> Effect[Result[List[RepoLabel], String]]
+	given AppAuth, GitHubHttp
+{
 	let url = "https://api.github.com/repos/\(repo)/labels?per_page=\(LABEL_PAGE)"
 	let Ok(res) <- asApp(installation, (token) => GitHubHttp.get(token, url)) else match {
 		Err(why) => Effect.pure(Err("could not read \(repo)'s labels: \(why)")),

@@ -105,7 +105,7 @@ fn seed() -> List[SqlStatement] {
 case "the hourly figures: waits by runner, the longest waits and the slowest jobs, for the week" {
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let ran <- runnerFigures.schedule("37 * * * *", nowMs())
+	let ran <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect ran == Ok(())
 	let r <- api.GET("/metrics/runners", RunnerQuery { repo: None, days: 7 }, viewer()) by Visitor
 	let Ok(m) = r else {
@@ -184,7 +184,7 @@ case "the hourly figures: waits by runner, the longest waits and the slowest job
 case "the 30-day window reaches further back, and a repository filter narrows it" {
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- runnerFigures.schedule("37 * * * *", nowMs())
+	let _ <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	let r <- api.GET(
 		"/metrics/runners",
 		RunnerQuery {
@@ -229,7 +229,7 @@ case "the 30-day window reaches further back, and a repository filter narrows it
 case "a private or excluded repository's figures are computed, but never shown" {
 	let seeded <- Deliveries.batch(seed())
 	expect seeded is Ok(_)
-	let _ <- runnerFigures.schedule("37 * * * *", nowMs())
+	let _ <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	let stored <- Deliveries.first("SELECT runners FROM runner_windows WHERE days = 7", [])
 	let Ok(Some(row)) = stored else {
 		expect false
@@ -255,7 +255,7 @@ case "before the first computation, the figures are empty, not an error" {
 }
 
 case "a run over no jobs stores empty lists" {
-	let ran <- runnerFigures.schedule("37 * * * *", nowMs())
+	let ran <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	expect ran == Ok(())
 	let r <- api.GET("/metrics/runners", RunnerQuery { repo: None, days: 90 }, viewer()) by Visitor
 	let Ok(m) = r else {
@@ -345,7 +345,7 @@ case "each repository keeps its 10 longest waits and 10 slowest jobs" {
 		]
 	)
 	expect seeded is Ok(_)
-	let _ <- runnerFigures.schedule("37 * * * *", nowMs())
+	let _ <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	let r <- api.GET("/metrics/runners", RunnerQuery { repo: None, days: 7 }, viewer()) by Visitor
 	let Ok(m) = r else {
 		expect false
@@ -367,7 +367,7 @@ fn keptMaintainer() -> SqlStatement {
 case "a maintainer's runner figures include private and excluded repositories; the public's never do" {
 	let seeded <- Deliveries.batch(seed().concat([keptMaintainer()]))
 	expect seeded is Ok(_)
-	let _ <- runnerFigures.schedule("37 * * * *", nowMs())
+	let _ <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	let public0 <- api.GET(
 		"/metrics/runners",
 		RunnerQuery {
@@ -448,7 +448,7 @@ case "two workflows of one name keep their own slowest jobs, told apart by their
 		]
 	)
 	expect seeded is Ok(_)
-	let _ <- runnerFigures.schedule("37 * * * *", nowMs())
+	let _ <- runnerFigures.schedule("37 * * * *", Instant.fromEpochMillis(nowMs()))
 	let r <- api.GET("/metrics/runners", RunnerQuery { repo: None, days: 7 }, viewer()) by Visitor
 	let Ok(m) = r else {
 		expect false

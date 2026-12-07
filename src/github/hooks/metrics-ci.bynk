@@ -8,10 +8,10 @@ const RECENT_RUNS: Int = 20
 
 // /metrics/ci's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsCi(
-	query: CiQuery,
-	everything: Bool
-) -> Effect[HttpResult[CiMetrics]] given Deliveries, Logger, Clock, Secrets {
+fn metricsCi(query: CiQuery, everything: Bool)
+	-> Effect[HttpResult[CiMetrics]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let true = query.days == 7 || query.days == 30 || query.days == 90 else {
 		BadRequest("days must be 7, 30 or 90")
 	}
@@ -77,9 +77,9 @@ fn metricsCi(
 		[
 			Text(since.toIso()),
 			Text(now.toIso()),
-			text(query.repo.map((r) => "\(r)")),
-			text(query.branch),
-			text(query.event),
+			textOrNull(query.repo.map((r) => "\(r)")),
+			textOrNull(query.branch),
+			textOrNull(query.event),
 			Boolean(everything),
 		]
 	) else match {
@@ -105,7 +105,7 @@ fn metricsCi(
 		},
 		_ => None,
 	}
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	Ok(CiMetrics {
 		since: since.toIso(),
 		until: now.toIso(),
@@ -116,12 +116,12 @@ fn metricsCi(
 
 // /metrics/ci/now's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsCiNow(
-	query: NowQuery,
-	everything: Bool
-) -> Effect[HttpResult[CiNow]] given Deliveries, Logger, Clock, Secrets {
+fn metricsCiNow(query: NowQuery, everything: Bool)
+	-> Effect[HttpResult[CiNow]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let now <- Clock.now()
-	let repo = text(query.repo.map((r) => "\(r)"))
+	let repo = textOrNull(query.repo.map((r) => "\(r)"))
 	let Ok(running) <- Deliveries.all(
 		"""
 		SELECT w.repo, w.path, w.workflow, w.run_id, w.attempt, w.branch, w.event, w.status, w.queued_at
@@ -131,7 +131,7 @@ fn metricsCiNow(
 		  AND (?1 IS NULL OR w.repo = ?1 COLLATE NOCASE)
 		ORDER BY w.queued_at, w.repo, w.path
 		""",
-		[repo, Text((now - 1.days).toIso()), Boolean(everything)]
+		[repo, Text((now - 1.day).toIso()), Boolean(everything)]
 	) else match {
 		Err(e) => {
 			let _ <- Logger.error("could not list running workflows: \(sqlError(e))")
@@ -180,7 +180,7 @@ fn metricsCiNow(
 			ServerError("default-branch states did not decode")
 		},
 	}
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	Ok(CiNow {
 		in_flight: inFlight.filter((r) => (everything || !allows(excluded, r.repo))),
 		main: main.filter((m) => (everything || !allows(excluded, m.repo))),
@@ -189,10 +189,10 @@ fn metricsCiNow(
 
 // /metrics/ci/history's figures (#53): the public route's, or with `everything`, a
 // maintainer's, which include private repositories and `DASHBOARD_EXCLUDE`'s.
-fn metricsCiHistory(
-	query: CiQuery,
-	everything: Bool
-) -> Effect[HttpResult[CiHistory]] given Deliveries, Logger, Clock, Secrets {
+fn metricsCiHistory(query: CiQuery, everything: Bool)
+	-> Effect[HttpResult[CiHistory]]
+	given Deliveries, Logger, Clock, Secrets
+{
 	let true = query.days == 7 || query.days == 30 || query.days == 90 else {
 		BadRequest("days must be 7, 30 or 90")
 	}
@@ -201,9 +201,9 @@ fn metricsCiHistory(
 	let params = [
 		Text(since.toIso()),
 		Text(now.toIso()),
-		text(query.repo.map((r) => "\(r)")),
-		text(query.branch),
-		text(query.event),
+		textOrNull(query.repo.map((r) => "\(r)")),
+		textOrNull(query.branch),
+		textOrNull(query.event),
 		Boolean(everything),
 	]
 	let Ok(recentRows) <- Deliveries.all(
@@ -289,7 +289,7 @@ fn metricsCiHistory(
 			ServerError("daily CI health did not decode")
 		},
 	}
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	Ok(CiHistory {
 		since: since.toIso(),
 		until: now.toIso(),

@@ -81,11 +81,9 @@ type Rejection = enum { MissingEvent, MissingDelivery, NotUtf8, NotJson }
 Read a delivery from its headers' values and the raw body GitHub signed. Pure,
 so every case of it is a unit test.
 ---
-fn read(
-	event: Option[String],
-	delivery: Option[String],
-	body: Bytes
-) -> Result[Delivery, Rejection] {
+fn read(event: Option[String], delivery: Option[String], body: Bytes)
+	-> Result[Delivery, Rejection]
+{
 	let Some(e) = present(event) else { Err(MissingEvent) }
 	let Some(d) = present(delivery) else { Err(MissingDelivery) }
 	let Some(text) = body.decodeUtf8() else { Err(NotUtf8) }

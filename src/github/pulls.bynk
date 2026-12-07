@@ -145,12 +145,9 @@ delivery's, or one from the REST API (`action` is then `sync`, which says
 nothing about when the PR became ready). The list endpoint omits the size
 fields and `commits`, which then keep their stored values.
 ---
-fn pullFact(
-	repo: String,
-	action: String,
-	reason: Option[String],
-	pr: PullPayload
-) -> Result[PullFact, String] {
+fn pullFact(repo: String, action: String, reason: Option[String], pr: PullPayload)
+	-> Result[PullFact, String]
+{
 	let Some(created) = isoTime(pr.created_at) else {
 		Err("created_at is not a time: \(pr.created_at)")
 	}

@@ -84,7 +84,7 @@ fn recordVisibility(body: Bytes) -> Effect[()] given Deliveries, Logger {
 		     OR coalesce(excluded.default_branch, repositories.default_branch)
 		        IS NOT repositories.default_branch
 		""",
-		[Text(v.repo), Boolean(v.isPublic), text(v.defaultBranch)]
+		[Text(v.repo), Boolean(v.isPublic), textOrNull(v.defaultBranch)]
 	) else match {
 		Err(e) => Logger.error("could not record whether \(v.repo) is public: \(sqlError(e))"),
 	}

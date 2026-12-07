@@ -53,7 +53,7 @@ fn mine(login: String) -> Effect[HttpResult[Mine]] given Deliveries, Logger, Clo
 			Text(login),
 			Text((now - QUEUE_TIMEOUT).toIso()),
 			Integer(MAX_MINE),
-			Text((now - 1.days).toIso()),
+			Text((now - 1.day).toIso()),
 		]
 	) else match {
 		Err(e) => mineFailed("pull requests", login, sqlError(e)),

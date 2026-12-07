@@ -25,8 +25,11 @@ proposes the weekly summary (`runWeeklySummaries`), for the week before the
 latest Monday, so a Monday that fails is tried again the next weekday.
 ---
 service nudges from cron {
-	on schedule("43 7 * * 1-5") (at: Int) -> Effect[Result[(), String]] given Deliveries, Logger, Tokens, Clock, Secrets, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed {
-		let now = Instant.fromEpochMillis(at)
+	on schedule("43 7 * * 1-5") (at: Instant)
+		-> Effect[Result[(), String]]
+		given Deliveries, Logger, Tokens, Clock, Secrets, AppAuth, GitHubHttp, AnthropicHttp, LiveFeed
+	{
+		let now = at
 		let nudged <- runNudges(now)
 		// The weekly summary (#119) runs after the nudges, on its own: a failure
 		// of either doesn't stop the other.
@@ -37,7 +40,9 @@ service nudges from cron {
 		if failures.length() == 0 {
 			Effect.pure(Ok(()))
 		} else {
-			Effect.pure(Err(joined(failures, "; ")))
+			let why = joined(failures, "; ")
+			let _ <- Logger.error("the nudges run failed: \(why)")
+			Effect.pure(Err(why))
 		}
 	}
 }
@@ -72,7 +77,10 @@ type NudgeTally = {
 }
 
 --- One run, at `now`: the waiting pull requests, their repositories' settings, and a proposal for each one past its threshold.
-fn runNudges(now: Instant) -> Effect[Result[(), String]] given Deliveries, Logger, Tokens, Clock, AppAuth, GitHubHttp, LiveFeed {
+fn runNudges(now: Instant)
+	-> Effect[Result[(), String]]
+	given Deliveries, Logger, Tokens, Clock, AppAuth, GitHubHttp, LiveFeed
+{
 	let Ok(text) <- Deliveries.all(NUDGE_WAITING_SQL, [Null, Null]) else match {
 		Err(e) => nudgesFailed("the waiting pull requests", sqlError(e)),
 	}
@@ -163,10 +171,10 @@ same wait start: it's been merged, closed, reviewed, made a draft or locked,
 or nobody is requested any more. Answers how many, and tells open
 maintainers' pages when there were any.
 ---
-fn expireLapsed(
-	waiting: List[WaitingPull],
-	now: Instant
-) -> Effect[Result[Int, String]] given Deliveries, LiveFeed {
+fn expireLapsed(waiting: List[WaitingPull], now: Instant)
+	-> Effect[Result[Int, String]]
+	given Deliveries, LiveFeed
+{
 	let keys = waiting.map((w) => WaitKey { repo: w.repo, number: w.number, since: w.since })
 	let Ok(r) <- Deliveries.run(
 		"""
@@ -213,11 +221,10 @@ fn daysSince(since: String, now: Instant) -> Int {
 }
 
 --- One waiting pull request: its repository's settings, its threshold, and its proposal.
-fn nudgeOne(
-	t: NudgeTally,
-	w: WaitingPull,
-	now: Instant
-) -> Effect[NudgeTally] given Deliveries, Logger, Tokens, Clock, AppAuth, GitHubHttp, LiveFeed {
+fn nudgeOne(t: NudgeTally, w: WaitingPull, now: Instant)
+	-> Effect[NudgeTally]
+	given Deliveries, Logger, Tokens, Clock, AppAuth, GitHubHttp, LiveFeed
+{
 	let Some(installation) = w.installation else {
 		Effect.pure(NudgeTally { ...t, off: t.off + 1 })
 	}
@@ -284,10 +291,10 @@ fn nudgesFailed(what: String, why: String) -> Effect[Result[(), String]] given L
 Whether `repo`'s pull request `number` is waiting on review now, and since
 when: its wait start, or `None` when it isn't waiting.
 ---
-fn waitingSince(
-	repo: String,
-	number: Int
-) -> Effect[Result[Option[String], String]] given Deliveries {
+fn waitingSince(repo: String, number: Int)
+	-> Effect[Result[Option[String], String]]
+	given Deliveries
+{
 	let Ok(text) <- Deliveries.all(NUDGE_WAITING_SQL, [Text(repo), Integer(number)]) else match {
 		Err(e) => Effect.pure(Err(sqlError(e))),
 	}

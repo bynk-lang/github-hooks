@@ -86,6 +86,6 @@ fn shownLive(repo: String) -> Effect[Bool] given Deliveries, Secrets {
 		[Text(repo)]
 	)
 	let Ok(Some(_)) = shown else { Effect.pure(false) }
-	let excluded <- Secrets.get("DASHBOARD_EXCLUDE")
+	let excluded <- readSetting("DASHBOARD_EXCLUDE")
 	Effect.pure(!allows(excluded, repo))
 }

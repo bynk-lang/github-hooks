@@ -15,8 +15,8 @@ nothing is sorted. At 90 days' volume (440,000 jobs) the three take about
 decides which are shown.
 ---
 service runnerFigures from cron {
-	on schedule("37 * * * *") (at: Int) -> Effect[Result[(), String]] given Deliveries, Logger {
-		let now = Instant.fromEpochMillis(at)
+	on schedule("37 * * * *") (at: Instant) -> Effect[Result[(), String]] given Deliveries, Logger {
+		let now = at
 		// D1 refuses a statement given more parameters than it uses, so the
 		// waits, which keep no list, get the window alone.
 		let window = [
@@ -168,7 +168,7 @@ service runnerFigures from cron {
 					Integer(days),
 					Text(now.toIso()),
 					Text((now - Duration.millis(days * 86_400_000)).toIso()),
-					text(dataSince),
+					textOrNull(dataSince),
 					Text(itemsFor(runners, days)),
 					Text(itemsFor(longest, days)),
 					Text(itemsFor(slowest, days)),

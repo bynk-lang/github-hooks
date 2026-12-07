@@ -18,7 +18,7 @@ provides Bot = GitHubBot given GitHubApi, Secrets, Deliveries, Logger {
 	fn react(d: Delivery, body: Bytes) -> Effect[()] {
 		// WELCOME_ASSOCIATIONS widens who is welcomed, to test in a sandbox where
 		// every author is a member (`FIRST_TIMER,FIRST_TIME_CONTRIBUTOR,OWNER`).
-		let associations <- Secrets.get("WELCOME_ASSOCIATIONS")
+		let associations <- readSetting("WELCOME_ASSOCIATIONS")
 		let welcomed = present(associations).getOrElse(FIRST_TIMERS)
 		let Some(w) = welcomeAmong(d, body, welcomed) else {
 			match skipReason(d, body, welcomed) {
@@ -26,7 +26,7 @@ provides Bot = GitHubBot given GitHubApi, Secrets, Deliveries, Logger {
 				None => Effect.pure(()),
 			}
 		}
-		let allowed <- Secrets.get("ACTION_REPOS")
+		let allowed <- readSetting("ACTION_REPOS")
 		let true = allows(allowed, w.repo) else {
 			Logger.info("welcome for \(w.repo)#\(w.number) skipped: not in ACTION_REPOS")
 		}

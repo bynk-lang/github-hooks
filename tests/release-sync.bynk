@@ -115,7 +115,7 @@ case "every listed release is recorded, and each unmatched one since recording b
 	stub GitHubHttp.get(_, _) returns each [ok(listing), ok(compared)]
 	let seeded <- Deliveries.batch(repositories().concat(recorded()))
 	expect seeded is Ok(_)
-	let r <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect AppAuth.token called with installation == 42
 	// One listing (a short page, so complete) and one comparison: v0.508.4 has
@@ -143,11 +143,21 @@ case "a release already matched isn't compared again" {
 	stub GitHubHttp.get(_, _) returns each [ok(listing), ok(compared), ok(listing)]
 	let seeded <- Deliveries.batch(repositories().concat(recorded()))
 	expect seeded is Ok(_)
-	let _ <- releaseSync.schedule("47 4 * * *", 1793880000000)
-	let again <- releaseSync.schedule("47 4 * * *", 1793966400000)
+	let _ <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
+	let again <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793966400000))
 	expect again == Ok(())
 	expect GitHubHttp.get called 3 times
 	expect Logger.info called with msg == "release sync: bynk-lang/bynk has 2 releases, 0 matched"
+}
+
+case "a comparison GitHub refuses fails the run, and the log says why" {
+	stub AppAuth.token(_) returns Ok("ghs_test")
+	stub GitHubHttp.get(_, _) returns each [ok(listing), Ok(Response { status: 500, headers: Map.empty(), body: "{\"message\": \"Server Error\"}" })]
+	let seeded <- Deliveries.batch(repositories().concat(recorded()))
+	expect seeded is Ok(_)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
+	expect r is Err(_)
+	expect Logger.error called with msg.startsWith("bynk-lang/bynk: v0.510.2: ")
 }
 
 case "before any pull request is recorded, releases are recorded but none is matched" {
@@ -155,7 +165,7 @@ case "before any pull request is recorded, releases are recorded but none is mat
 	stub GitHubHttp.get(_, _) returns ok(listing)
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called once
 	let rows <- Deliveries.firstAs[Rows](RELEASES_SQL, [])
@@ -183,7 +193,7 @@ case "a release a complete listing no longer has is marked deleted; a draft isn'
 		)
 	)
 	expect seeded is Ok(_)
-	let r <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let rows <- Deliveries.firstAs[Rows](RELEASES_SQL, [])
 	expect rows == rowsOf(
@@ -205,7 +215,7 @@ case "an incomplete listing marks nothing deleted" {
 		)
 	)
 	expect seeded is Ok(_)
-	let r <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called 3 times
 	let kept <- Deliveries.first("SELECT deleted_at FROM releases WHERE tag = 'v0.400.0'", [])
@@ -219,7 +229,7 @@ case "a renamed repository's releases are skipped: they sync under the new name"
 	stub GitHubHttp.get(_, _) returns ok(listing.replace("https://github.com/bynk-lang/bynk/releases/tag/", "https://github.com/bynk-lang/bynk-renamed/releases/tag/"))
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let r <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect Logger.warn called once with msg == "bynk-lang/bynk: GitHub now calls it bynk-lang/bynk-renamed; releases skipped"
 	let count <- Deliveries.first("SELECT count(*) AS n FROM releases", [])
@@ -231,10 +241,10 @@ case "a repository GitHub no longer has is skipped; one it refuses fails the run
 	stub GitHubHttp.get(_, _) returns each [Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 500, headers: Map.empty(), body: "{\"message\": \"Server Error\"}" })]
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let gone <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let gone <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect gone == Ok(())
 	expect Logger.warn called once with msg == "bynk-lang/bynk: GitHub no longer has it; releases skipped (GitHub refused bynk-lang/bynk's releases: 404 Not Found)"
-	let refused <- releaseSync.schedule("47 4 * * *", 1793966400000)
+	let refused <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793966400000))
 	expect refused == Err("bynk-lang/bynk: GitHub refused bynk-lang/bynk's releases: 500 Server Error")
 	expect Logger.error called once with msg == "bynk-lang/bynk: GitHub refused bynk-lang/bynk's releases: 500 Server Error"
 }
@@ -290,7 +300,7 @@ case "releases that can't be matched are recorded as tried, so they never hold t
 	stub GitHubHttp.get(_, _) returns each [ok(Json.encode(finals())), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" }), ok(Json.encode(finals())), ok(compared), ok(compared)]
 	let seeded <- Deliveries.batch(repositories().concat(recorded()))
 	expect seeded is Ok(_)
-	let first <- releaseSync.schedule("47 4 * * *", 1793880000000)
+	let first <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect first == Ok(())
 	expect Logger.info called with msg == "release sync: bynk-lang/bynk has 12 releases, 0 matched"
 	let tried <- Deliveries.first(
@@ -298,7 +308,7 @@ case "releases that can't be matched are recorded as tried, so they never hold t
 		[]
 	)
 	expect tried == Ok(Some("{\"first\":1,\"gone\":9,\"untried\":2}"))
-	let second <- releaseSync.schedule("47 4 * * *", 1793966400000)
+	let second <- releaseSync.schedule("47 4 * * *", Instant.fromEpochMillis(1793966400000))
 	expect second == Ok(())
 	expect Logger.info called with msg == "release sync: bynk-lang/bynk has 12 releases, 2 matched"
 }

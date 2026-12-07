@@ -74,13 +74,9 @@ fn issueIn(
 }
 
 --- An issue in `bynk-lang/bynk`.
-fn issue(
-	number: Int,
-	state: String,
-	updated: String,
-	closed: String,
-	labels: List[String]
-) -> String {
+fn issue(number: Int, state: String, updated: String, closed: String, labels: List[String])
+	-> String
+{
 	issueIn("bynk-lang/bynk", number, state, updated, closed, labels, false)
 }
 
@@ -155,7 +151,7 @@ case "open issues the service never saw are filled in, with their labels; pull r
 	stub GitHubHttp.get(_, _) returns ok(listing([listed(12, "2026-11-05T08:30:00Z", ["bug", "accepted"]), issueIn("bynk-lang/bynk", 11, "open", "2026-11-05T08:20:00Z", "null", [], true), listed(10, "2026-11-05T08:00:00Z", [])]))
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect AppAuth.token called once with installation == 42
 	expect GitHubHttp.get called once with url == "https://api.github.com/repos/bynk-lang/bynk/issues?state=open&per_page=100&page=1"
@@ -174,7 +170,7 @@ case "a listing older than what deliveries recorded changes nothing" {
 	stub GitHubHttp.get(_, _) returns ok(listing([listed(5, "2026-11-04T09:00:00Z", ["old-label"])]))
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-05T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:open:stale-label")
@@ -187,7 +183,7 @@ case "an issue held open that GitHub no longer lists is read and saved as it is 
 	stub GitHubHttp.get(_, _) returns each [ok(listing([])), ok(issue(5, "closed", "2026-11-04T12:00:05Z", "\"2026-11-04T12:00:00Z\"", ["bug"]))]
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-03T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called with url == "https://api.github.com/repos/bynk-lang/bynk/issues/5"
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
@@ -202,7 +198,7 @@ case "an issue GitHub no longer has becomes a deleted tombstone, with no labels"
 	stub GitHubHttp.get(_, _) returns each [ok(listing([])), answer(410, "{\"message\": \"This issue was deleted\"}")]
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-03T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:deleted:-")
@@ -215,7 +211,7 @@ case "an issue GitHub answers for from another repository was transferred, and b
 	stub GitHubHttp.get(_, _) returns each [ok(listing([])), ok(issueIn("bynk-lang/shop", 40, "open", "2026-11-04T12:00:00Z", "null", ["bug"], false))]
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-03T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:transferred:-")
@@ -226,7 +222,7 @@ case "every page of open issues is read, until a short one" {
 	stub GitHubHttp.get(_, _) returns each [ok(listing(many(100))), ok(listing([listed(101, "2026-11-05T08:00:00Z", [])]))]
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called 2 times
 	expect GitHubHttp.get called with url == "https://api.github.com/repos/bynk-lang/bynk/issues?state=open&per_page=100&page=2"
@@ -239,7 +235,7 @@ case "a renamed repository is skipped with a warning: its issues sync under the 
 	stub GitHubHttp.get(_, _) returns ok(listing([issueIn("bynk-lang/bynk-lang", 3, "open", "2026-11-05T08:00:00Z", "null", [], false)]))
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect Logger.warn called once with msg == "bynk-lang/bynk: GitHub now calls it bynk-lang/bynk-lang; issues skipped"
 	let count <- Deliveries.first("SELECT count(*) AS n FROM issues", [])
@@ -251,7 +247,7 @@ case "a repository GitHub no longer has is skipped with a warning, not a failure
 	stub GitHubHttp.get(_, _) returns notFound()
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect Logger.warn called once
 }
@@ -261,7 +257,7 @@ case "a listing GitHub refuses fails the run, naming the repository" {
 	stub GitHubHttp.get(_, _) returns answer(500, "{\"message\": \"Server Error\"}")
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r is Err(_)
 	expect Logger.error called once
 }
@@ -271,11 +267,12 @@ case "a repair GitHub refuses is counted as failed, and fails the run once the r
 	stub GitHubHttp.get(_, _) returns each [ok(listing([listed(10, "2026-11-05T08:00:00Z", [])])), answer(500, "{\"message\": \"Server Error\"}")]
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-03T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r is Err(_)
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:open:stale-label 10:open:-")
 	expect Logger.info called once with msg == "issue sync: bynk-lang/bynk has 1 open, 0 repaired, 1 failed"
+	expect Logger.error called once with msg.startsWith("bynk-lang/bynk: ")
 }
 
 case "an issue GitHub still has open, though the listing missed it, is saved but not counted as repaired" {
@@ -284,7 +281,7 @@ case "an issue GitHub still has open, though the listing missed it, is saved but
 	stub GitHubHttp.get(_, _) returns each [ok(listing([])), ok(listed(5, "2026-11-04T12:00:00Z", ["bug"]))]
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-03T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:open:bug")
@@ -299,7 +296,7 @@ case "a renamed repository with nothing open leaves its held-open issues alone, 
 	stub GitHubHttp.get(_, _) returns each [ok(listing([])), ok(issueIn("bynk-lang/bynk-lang", 5, "closed", "2026-11-04T12:00:05Z", "\"2026-11-04T12:00:00Z\"", [], false))]
 	let seeded <- Deliveries.batch(repositories().concat(heldOpen(5, "2026-11-03T09:00:00.000Z")))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	let all <- Deliveries.firstAs[Rows](ISSUES_SQL, [])
 	expect all == rowsOf("5:open:stale-label")
@@ -313,7 +310,7 @@ case "a listing cut short at its last page repairs nothing, as the issues it did
 		heldOpen(1000, "2026-11-03T09:00:00.000Z")
 	))
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	// Five full pages, and no single reads.
 	expect GitHubHttp.get called 5 times
@@ -327,7 +324,7 @@ case "an open issue by an author GitHub reports as a contributor is looked up, a
 	stub GitHubHttp.get(_, _) returns each [ok(listing([listed(12, "2026-11-05T08:30:00Z", []).replace("\"author_association\": \"MEMBER\"", "\"author_association\": \"CONTRIBUTOR\"")])), answer(200, "{\"state\": \"active\", \"role\": \"member\"}")]
 	let seeded <- Deliveries.batch(repositories())
 	expect seeded is Ok(_)
-	let r <- issueSync.schedule("53 4 * * *", 1793880000000)
+	let r <- issueSync.schedule("53 4 * * *", Instant.fromEpochMillis(1793880000000))
 	expect r == Ok(())
 	expect GitHubHttp.get called with url == "https://api.github.com/orgs/bynk-lang/memberships/accuser"
 	let issue <- Deliveries.first("SELECT author_maintainer FROM issues", [])

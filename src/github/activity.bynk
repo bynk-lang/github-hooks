@@ -24,7 +24,7 @@ it is always `Some`.
 ---
 fn rangeOf(day: Day) -> Option[DayRange] {
 	let Some(start) = Instant.fromIso("\(day)T00:00:00Z") else { None }
-	Some(DayRange { start: start, end: start + 1.days })
+	Some(DayRange { start: start, end: start + 1.day })
 }
 
 ---

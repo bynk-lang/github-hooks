@@ -273,11 +273,12 @@ Every call claimed, and every one capped, is recorded in `claude_calls`.
 `stop_reason` is read before `content`: a refusal or a truncated reply is
 its own outcome, never a half-read answer.
 ---
-fn askClaude(
-	a: ClaudeAsk
-) -> Effect[ClaudeAnswer] given Deliveries, Logger, Clock, Secrets, AnthropicHttp {
+fn askClaude(a: ClaudeAsk)
+	-> Effect[ClaudeAnswer]
+	given Deliveries, Logger, Clock, Secrets, AnthropicHttp
+{
 	let model = modelId(a.model)
-	let keySet <- Secrets.get("ANTHROPIC_API_KEY")
+	let keySet <- readSetting("ANTHROPIC_API_KEY")
 	let Some(apiKey) = present(keySet) else {
 		let _ <- Logger.warn(
 			"\(a.feature) for \(a.repo) asked Claude, but ANTHROPIC_API_KEY is not set"
@@ -286,8 +287,8 @@ fn askClaude(
 	}
 	let now <- Clock.now()
 	let day = now.toIso().slice(0, 10)
-	let repoCapSet <- Secrets.get("CLAUDE_DAILY_CAP_REPO")
-	let totalCapSet <- Secrets.get("CLAUDE_DAILY_CAP_TOTAL")
+	let repoCapSet <- readSetting("CLAUDE_DAILY_CAP_REPO")
+	let totalCapSet <- readSetting("CLAUDE_DAILY_CAP_TOTAL")
 	let repoCap = capOf(repoCapSet, CLAUDE_CAP_REPO)
 	let totalCap = capOf(totalCapSet, CLAUDE_CAP_TOTAL)
 	let claimed <- claimClaudeCall(a.repo, day, repoCap, totalCap)
@@ -426,12 +427,10 @@ Claims one call for `repo` on `day`, if neither the repository's cap nor the
 day's total across repositories is reached: one statement, so two calls at
 once can't both take the last one. `true` when it was claimed.
 ---
-fn claimClaudeCall(
-	repo: String,
-	day: String,
-	repoCap: Int,
-	totalCap: Int
-) -> Effect[Result[Bool, String]] given Deliveries {
+fn claimClaudeCall(repo: String, day: String, repoCap: Int, totalCap: Int)
+	-> Effect[Result[Bool, String]]
+	given Deliveries
+{
 	let claimed <- Deliveries.first(
 		"""
 		INSERT INTO claude_calls_daily (repo, day, calls)
@@ -477,11 +476,10 @@ fn releaseClaudeCall(repo: String, day: String) -> Effect[()] given Deliveries {
 }
 
 --- Records a call in `claude_calls`, answering its id; a failure to record is logged, not fatal.
-fn recordClaudeCall(
-	a: ClaudeAsk,
-	at: String,
-	r: CallRecord
-) -> Effect[Option[Int]] given Deliveries, Logger {
+fn recordClaudeCall(a: ClaudeAsk, at: String, r: CallRecord)
+	-> Effect[Option[Int]]
+	given Deliveries, Logger
+{
 	recordCall(a.feature, a.repo, modelId(a.model), None, at, r)
 }
 
@@ -512,12 +510,12 @@ fn recordCall(
 			Text(repo),
 			Text(feature),
 			Text(model),
-			text(r.served),
+			textOrNull(r.served),
 			Text(r.outcome),
 			integer(r.status),
-			text(r.stopReason),
-			text(r.category),
-			text(r.detail),
+			textOrNull(r.stopReason),
+			textOrNull(r.category),
+			textOrNull(r.detail),
 			integer(u.map((x) => x.input)),
 			integer(u.map((x) => x.output)),
 			integer(u.andThen((x) => x.cacheWrite)),

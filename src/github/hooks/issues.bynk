@@ -12,11 +12,10 @@ consumes bynk { Clock, Logger }
 // on pull requests are ignored. Open pages are told of a public issue's
 // change on its first arrival, as for a pull request, but only for an action
 // that changes what the issues page shows (`showsOnPage`).
-fn recordIssue(
-	d: Delivery,
-	body: Bytes,
-	fresh: Bool
-) -> Effect[Option[LiveEvent]] given Deliveries, Logger, GitHubApi, Clock {
+fn recordIssue(d: Delivery, body: Bytes, fresh: Bool)
+	-> Effect[Option[LiveEvent]]
+	given Deliveries, Logger, GitHubApi, Clock
+{
 	let nothing: Option[LiveEvent] = None
 	let Ok(read) = issueOf(body) else match {
 		Err(why) => {
@@ -66,11 +65,10 @@ fn recordIssue(
 // membership is private as a `CONTRIBUTOR`), through the installation that
 // sent the delivery. If GitHub can't say, the comment isn't counted, and the
 // log says why.
-fn confirmed(
-	d: Delivery,
-	repo: String,
-	r: IssueResponse
-) -> Effect[Option[IssueResponse]] given Deliveries, Logger, GitHubApi, Clock {
+fn confirmed(d: Delivery, repo: String, r: IssueResponse)
+	-> Effect[Option[IssueResponse]]
+	given Deliveries, Logger, GitHubApi, Clock
+{
 	let nobody: Option[IssueResponse] = None
 	let false = r.maintainer else { Effect.pure(Some(r)) }
 	let Some(installation) = d.installation else { Effect.pure(nobody) }
@@ -122,9 +120,9 @@ fn issueStatements(i: IssueFact) -> List[SqlStatement] {
 			Boolean(i.authorIsBot),
 			Text(i.authorAssociation),
 			Text(i.state),
-			text(i.stateReason),
+			textOrNull(i.stateReason),
 			Text(i.openedAt),
-			text(i.closedAt),
+			textOrNull(i.closedAt),
 			Text(i.updatedAt),
 			Integer(i.comments),
 			match i.authorMaintainer {
@@ -209,10 +207,10 @@ fn labelChange(i: IssueFact) -> List[SqlStatement] {
 // answer kept a day. If GitHub can't say, it stays unknown, and the row keeps
 // whatever it knew; the log says why. Always `Ok`: a `Result` only so a
 // list of facts can be settled with `traverseAll`.
-fn confirmAuthor(
-	installation: Option[Int],
-	f: IssueFact
-) -> Effect[Result[IssueFact, String]] given Deliveries, Logger, GitHubApi, Clock {
+fn confirmAuthor(installation: Option[Int], f: IssueFact)
+	-> Effect[Result[IssueFact, String]]
+	given Deliveries, Logger, GitHubApi, Clock
+{
 	let None = f.authorMaintainer else { Effect.pure(Ok(f)) }
 	let Some(id) = installation else { Effect.pure(Ok(f)) }
 	let org = f.repo.split("/").first().getOrElse(f.repo)
