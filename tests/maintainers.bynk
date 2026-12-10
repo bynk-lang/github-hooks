@@ -124,6 +124,8 @@ case "a member who signs in with GitHub gets a token for their login" {
 	// The token's subject carries accuser's session version, 0 before they first sign out.
 	expect r == Ok(SignedIn { token: accuserSessionToken(), expires_in: 28800, login: "accuser" })
 	expect GitHubSignIn.exchange called once with clientId == "Iv23liTestClient"
+	// The client secret passed to exchange and revoke isn't checked: Bynk keeps a
+	// `Secret` argument out of what `with` reads (bynk-lang/bynk#5263, #157).
 	expect GitHubSignIn.user called once with token == "ghu_user"
 	expect GitHubSignIn.revoke called once with token == "ghu_user"
 	expect AppAuth.token called once with installation == 42
