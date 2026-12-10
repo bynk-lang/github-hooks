@@ -8,11 +8,14 @@ All notable changes to github-hooks. The format follows
 
 ### Changed
 
-- Built with Bynk v0.909.1 (#147), up from v0.639.1, with the source moved to
-  its new rules: `Secret` and `Authorization` values, `KvTtl` expiries,
-  `Instant` cron times, a queue consumer's `by`, singular `Duration` units and
-  the new formatting. Three compiler bugs that stop the generated TypeScript
-  type-checking are worked around.
+- Built with Bynk v0.923.1 (#147, #157), up from v0.639.1, with the source
+  moved to its new rules: `Secret` and `Authorization` values, `KvTtl`
+  expiries, `Instant` cron times, a queue consumer's `by`, singular `Duration`
+  units and the new formatting. Three compiler bugs that stop the generated
+  TypeScript type-checking are worked around.
+- The tests no longer check which API key or client secret is passed to
+  Anthropic or to GitHub sign-in (#157). Bynk keeps a `Secret` argument out of
+  what a test can observe, and 0.923.1 can't build a test that names one.
 
 ### Security
 
