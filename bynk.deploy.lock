@@ -24,7 +24,14 @@ namespace_id = "702297304"
 
 [environments.default.workers.github-hooks]
 deployed = true
+consumes = ["github-hooks-reviews"]
+build = "b266ee9477f3889b"
 
 [environments.default.workers.github-hooks.contracts]
 
 [environments.default.workers.github-hooks.expects]
+
+[environments.default.event_routes.github-hooks]
+
+[environments.default.agent_jurisdictions.github-hooks]
+LiveBoard = "none"
