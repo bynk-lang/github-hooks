@@ -6,6 +6,8 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-12
+
 ### Changed
 
 - Built with Bynk v0.923.1 (#147, #157), up from v0.639.1, with the source
@@ -16,6 +18,7 @@ All notable changes to github-hooks. The format follows
 - The tests no longer check which API key or client secret is passed to
   Anthropic or to GitHub sign-in (#157). Bynk keeps a `Secret` argument out of
   what a test can observe, and 0.923.1 can't build a test that names one.
+- The pinned `wrangler` moves from 4.164.0 to 4.171.1 (#149, #150, #159).
 
 ### Security
 
@@ -36,6 +39,11 @@ All notable changes to github-hooks. The format follows
   ran Sunday to Thursday.
 - A failed sync or nudges run logs why (#147). Bynk no longer writes a cron
   handler's error text to the log, so the handlers log it themselves.
+
+## [0.8.4] - 2026-11-24
+
+### Fixed
+
 - Pull request reviews (#129) no longer lose a long review to the turn limit.
   A review of bynk-lang/bynk#4182, 92 files, read one file a turn and used all
   40 turns without submitting, so nothing was posted. Claude is now told to
@@ -969,7 +977,9 @@ App.
   pinned, checksum-verified Bynk release (v0.492.1).
 - `docs/github-app.md`: registering, permissioning and installing the App.
 
-[Unreleased]: https://github.com/bynk-lang/github-hooks/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/bynk-lang/github-hooks/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/bynk-lang/github-hooks/compare/v0.8.4...v0.8.5
+[0.8.4]: https://github.com/bynk-lang/github-hooks/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/bynk-lang/github-hooks/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/bynk-lang/github-hooks/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/bynk-lang/github-hooks/compare/v0.8.0...v0.8.1
