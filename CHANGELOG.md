@@ -6,6 +6,13 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-16
+
+### Changed
+
+- Built with Bynk v1.0.0-rc.10, up from v1.0.0-rc.6. No source change was
+  needed: the move changed only `BYNK_VERSION`.
+
 ## [0.8.6] - 2026-12-14
 
 ### Changed
@@ -985,7 +992,8 @@ App.
   pinned, checksum-verified Bynk release (v0.492.1).
 - `docs/github-app.md`: registering, permissioning and installing the App.
 
-[Unreleased]: https://github.com/bynk-lang/github-hooks/compare/v0.8.6...HEAD
+[Unreleased]: https://github.com/bynk-lang/github-hooks/compare/v0.8.7...HEAD
+[0.8.7]: https://github.com/bynk-lang/github-hooks/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/bynk-lang/github-hooks/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/bynk-lang/github-hooks/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/bynk-lang/github-hooks/compare/v0.8.3...v0.8.4
