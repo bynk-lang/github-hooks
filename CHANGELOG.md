@@ -6,6 +6,11 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Built with Bynk v1.0.0-rc.26, up from v1.0.0-rc.22. No source change was
+  needed: the move changed only `BYNK_VERSION`.
+
 ## [0.8.8] - 2026-12-21
 
 ### Changed
