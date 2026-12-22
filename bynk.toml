@@ -2,7 +2,7 @@
 # Bynk project manifest — marks the project root for `bynk` and the LSP.
 [project]
 name = "github-hooks"
-version = "0.8.8"
+version = "0.8.9"
 
 [paths]
 include = ["src", "tests"]
