@@ -6,6 +6,13 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Built with Bynk v1.0.0-rc.27, up from v1.0.0-rc.26. No source change was
+  needed: the move changed only `BYNK_VERSION`. `Int` arithmetic now faults
+  past ±(2^53 − 1); neither multiplication `bynk check --int-overflow` lists
+  can get there.
+
 ## [0.8.9] - 2026-12-22
 
 ### Changed
