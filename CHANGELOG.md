@@ -8,6 +8,8 @@ All notable changes to github-hooks. The format follows
 
 ### Changed
 
+- Built with Bynk v1.0.0-rc.26, up from v1.0.0-rc.22. No source change was
+  needed: the move changed only `BYNK_VERSION`.
 - The canary uses the organisation's canary workflow at `260ff17` (untagged),
   up from v1.1.3, so that it is offered Bynk 1.0.0.
 
