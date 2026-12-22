@@ -6,6 +6,11 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The canary uses the organisation's canary workflow at `260ff17` (untagged),
+  up from v1.1.3, so that it is offered Bynk 1.0.0.
+
 ## [0.8.8] - 2026-12-21
 
 ### Changed
