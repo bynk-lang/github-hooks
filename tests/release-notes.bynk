@@ -228,9 +228,8 @@ case "a release published through the webhook gets notes once its pull requests 
 	let body = published.replace("\"body\": \"(release notes cut)\"", "\"body\": \"\"")
 	let r <- api.POST(
 		"/github",
-		RequestHeaders.of(["X-GitHub-Event: release", "X-GitHub-Delivery: rel-1"]),
 		Bytes.fromUtf8(body)
-	) by GitHub
+	) by GitHub(GitHubEnvelope { event: "release", delivery: "rel-1" })
 	expect r is Accepted(_)
 	let p <- Deliveries.firstAs[Proposed](PROPOSED, [])
 	let Ok(Some(row)) = p else {

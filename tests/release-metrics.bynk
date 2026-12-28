@@ -336,32 +336,31 @@ fn push(ref: String, deleted: Bool) -> Bytes {
 }
 
 --- A delivery's headers.
-fn headers(event: String, id: String) -> RequestHeaders {
-	RequestHeaders.of(["X-GitHub-Event: \(event)", "X-GitHub-Delivery: \(id)"])
+fn headers(event: HeaderText, id: HeaderText) -> GitHubEnvelope {
+	GitHubEnvelope {
+		event: event,
+		delivery: id,
+	}
 }
 
 case "a pushed tag is recorded, once; a branch push or a tag's deletion isn't" {
 	let first <- api.POST(
 		"/github",
-		headers("push", "push-tag"),
 		push("refs/tags/v1.2.1", false)
-	) by GitHub
+	) by GitHub(headers("push", "push-tag"))
 	expect first is Accepted(_)
 	let _ <- api.POST(
 		"/github",
-		headers("push", "push-again"),
 		push("refs/tags/v1.2.1", false)
-	) by GitHub
+	) by GitHub(headers("push", "push-again"))
 	let _ <- api.POST(
 		"/github",
-		headers("push", "push-branch"),
 		push("refs/heads/a-feature", false)
-	) by GitHub
+	) by GitHub(headers("push", "push-branch"))
 	let _ <- api.POST(
 		"/github",
-		headers("push", "push-gone"),
 		push("refs/tags/v0.1.0", true)
-	) by GitHub
+	) by GitHub(headers("push", "push-gone"))
 	let rows <- Deliveries.first(
 		"SELECT group_concat(t.repo || ' ' || t.tag || ' ' || (t.pushed_at = d.received_at), ', ') AS rows FROM tags t JOIN deliveries d ON d.id = 'push-tag'",
 		[]

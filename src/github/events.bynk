@@ -75,28 +75,24 @@ type Delivery = {
 Why a request that passed the signature check still isn't a delivery we can
 record.
 ---
-type Rejection = enum { MissingEvent, MissingDelivery, NotUtf8, NotJson }
+type Rejection = enum { NotUtf8, NotJson }
 
 ---
-Read a delivery from its headers' values and the raw body GitHub signed. Pure,
+Read a delivery from its event name and id and the raw body GitHub signed. Pure,
 so every case of it is a unit test.
 ---
-fn read(event: Option[String], delivery: Option[String], body: Bytes)
-	-> Result[Delivery, Rejection]
-{
-	let Some(e) = present(event) else { Err(MissingEvent) }
-	let Some(d) = present(delivery) else { Err(MissingDelivery) }
+fn read(event: String, delivery: String, body: Bytes) -> Result[Delivery, Rejection] {
 	let Some(text) = body.decodeUtf8() else { Err(NotUtf8) }
 	let Ok(env) = Json.decode[Envelope](text) else { Err(NotJson) }
 	Ok(Delivery {
-		id: d,
-		event: e,
+		id: delivery,
+		event: event,
 		action: env.action,
 		repo: env.repository.map((r) => r.full_name),
 		sender: env.sender.map((s) => s.login),
-		org: orgOf(e, env),
+		org: orgOf(event, env),
 		installation: env.installation.map((i) => i.id),
-		deleted: if e == "push" { env.deleted } else { None },
+		deleted: if event == "push" { env.deleted } else { None },
 		size: body.length(),
 	})
 }
@@ -121,8 +117,7 @@ fn orgOf(event: String, env: Envelope) -> Option[String] {
 }
 
 ---
-A header's value, if it has one: a header sent empty counts as missing, so an
-empty delivery id can never become a key that later empty ids collide with.
+A value, if it has one: a setting or a field that is blank counts as missing.
 ---
 fn present(value: Option[String]) -> Option[String] {
 	match value {
@@ -136,8 +131,6 @@ The message a rejected delivery is answered with.
 ---
 fn describe(r: Rejection) -> String {
 	match r {
-		MissingEvent => "missing or empty X-GitHub-Event header",
-		MissingDelivery => "missing or empty X-GitHub-Delivery header",
 		NotUtf8 => "payload is not UTF-8",
 		NotJson => "payload is not a JSON object GitHub would send",
 	}

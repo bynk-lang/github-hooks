@@ -733,16 +733,12 @@ service api from http {
 	// Receive one delivery. GitHub waits at most 10 seconds for a 2xx, so this
 	// records the delivery and answers; work done in response belongs elsewhere.
 	@raw(contentType: "application/json")
-	on POST("/github") (headers: RequestHeaders, body: Bytes)
+	on POST("/github") (body: Bytes)
 		-> Effect[HttpResult[String]]
-		by GitHub
+		by g: GitHub
 		given Deliveries, Logger, Bot, Facts, Triage, Reviews
 	{
-		let Ok(d) = read(
-			headers.get("X-GitHub-Event"),
-			headers.get("X-GitHub-Delivery"),
-			body
-		) else match {
+		let Ok(d) = read(g.event, g.delivery, body) else match {
 			Err(why) => BadRequest(describe(why)),
 		}
 		// Only a conflict on the delivery id is a redelivery: it inserts nothing.

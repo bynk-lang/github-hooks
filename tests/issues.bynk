@@ -13,8 +13,11 @@ fixture closedIssue = "fixtures/github/issues.closed.json"
 fixture commented = "fixtures/github/issue_comment.created.json"
 
 --- A delivery's headers.
-fn headers(event: String, id: String) -> RequestHeaders {
-	RequestHeaders.of(["X-GitHub-Event: \(event)", "X-GitHub-Delivery: \(id)"])
+fn headers(event: HeaderText, id: HeaderText) -> GitHubEnvelope {
+	GitHubEnvelope {
+		event: event,
+		delivery: id,
+	}
 }
 
 --- The fixtures' labels, `proposal` and `accepted`, as they appear.
@@ -97,9 +100,8 @@ fn commentBy(action: String, login: String, kind: String, association: String, a
 case "a closed issue is recorded with its labels, its times and who opened it" {
 	let r <- api.POST(
 		"/github",
-		headers("issues", "issue-1"),
 		Bytes.fromUtf8(closedIssue)
-	) by GitHub
+	) by GitHub(headers("issues", "issue-1"))
 	expect r is Accepted(_)
 	let issue <- Deliveries.first(
 		"SELECT title, author, author_is_bot, author_association, state, state_reason, opened_at, closed_at, updated_at, comments, first_response_at, first_responder FROM issues",
@@ -117,23 +119,20 @@ case "a closed issue is recorded with its labels, its times and who opened it" {
 case "an issue's life: opened, labelled, closed; a stale delivery changes neither row nor labels" {
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "opened"),
 		openIssue("opened", "2026-11-05T21:46:31Z", ["proposal"])
-	) by GitHub
+	) by GitHub(headers("issues", "opened"))
 	let opened <- Deliveries.first("SELECT state, closed_at FROM issues", [])
 	expect opened == Ok(Some("{\"state\":\"open\",\"closed_at\":null}"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "labeled"),
 		openIssue("labeled", "2026-11-05T21:50:00Z", ["proposal", "accepted"])
-	) by GitHub
-	let _ <- api.POST("/github", headers("issues", "closed"), Bytes.fromUtf8(closedIssue)) by GitHub
+	) by GitHub(headers("issues", "labeled"))
+	let _ <- api.POST("/github", Bytes.fromUtf8(closedIssue)) by GitHub(headers("issues", "closed"))
 	// The `labeled` delivery again, late and under a new id: older than the row.
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "labeled-late"),
 		openIssue("labeled", "2026-11-05T21:50:00Z", ["proposal"])
-	) by GitHub
+	) by GitHub(headers("issues", "labeled-late"))
 	let issue <- Deliveries.first("SELECT state, state_reason, updated_at FROM issues", [])
 	expect issue == Ok(Some("{\"state\":\"closed\",\"state_reason\":\"completed\",\"updated_at\":\"2026-11-06T08:51:18.000Z\"}"))
 	let names <- Deliveries.first(
@@ -144,10 +143,9 @@ case "an issue's life: opened, labelled, closed; a stale delivery changes neithe
 }
 
 case "removing a label replaces the set; removing the last leaves none" {
-	let _ <- api.POST("/github", headers("issues", "closed"), Bytes.fromUtf8(closedIssue)) by GitHub
+	let _ <- api.POST("/github", Bytes.fromUtf8(closedIssue)) by GitHub(headers("issues", "closed"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "unlabeled"),
 		issueAt(
 			"unlabeled",
 			"closed",
@@ -156,7 +154,7 @@ case "removing a label replaces the set; removing the last leaves none" {
 			"\"2026-11-06T08:51:18Z\"",
 			["accepted"]
 		)
-	) by GitHub
+	) by GitHub(headers("issues", "unlabeled"))
 	let one <- Deliveries.first(
 		"SELECT group_concat(label, ',') AS labels FROM (SELECT label FROM issue_labels ORDER BY label)",
 		[]
@@ -164,7 +162,6 @@ case "removing a label replaces the set; removing the last leaves none" {
 	expect one == Ok(Some("{\"labels\":\"accepted\"}"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "unlabeled-last"),
 		issueAt(
 			"unlabeled",
 			"closed",
@@ -173,7 +170,7 @@ case "removing a label replaces the set; removing the last leaves none" {
 			"\"2026-11-06T08:51:18Z\"",
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("issues", "unlabeled-last"))
 	let none <- Deliveries.first("SELECT count(*) AS n FROM issue_labels", [])
 	expect none == Ok(Some("{\"n\":0}"))
 }
@@ -185,38 +182,32 @@ case "labels added in the same second combine, whatever order their deliveries a
 	// other.
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "a-opened"),
 		openIssue("opened", "2026-11-05T21:46:31Z", [])
-	) by GitHub
+	) by GitHub(headers("issues", "a-opened"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "a-proposal"),
 		labelEvent("labeled", "proposal", "2026-11-05T21:50:00Z", ["proposal"])
-	) by GitHub
+	) by GitHub(headers("issues", "a-proposal"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "a-accepted"),
 		labelEvent("labeled", "accepted", "2026-11-05T21:50:00Z", ["proposal", "accepted"])
-	) by GitHub
+	) by GitHub(headers("issues", "a-accepted"))
 	let other = (b: Bytes) => Bytes.fromUtf8(b
 		.decodeUtf8()
 		.getOrElse("")
 		.replace("\"number\": 2982", "\"number\": 2983"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "b-opened"),
 		other(openIssue("opened", "2026-11-05T21:46:31Z", []))
-	) by GitHub
+	) by GitHub(headers("issues", "b-opened"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "b-accepted"),
 		other(labelEvent("labeled", "accepted", "2026-11-05T21:50:00Z", ["proposal", "accepted"]))
-	) by GitHub
+	) by GitHub(headers("issues", "b-accepted"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "b-proposal"),
 		other(labelEvent("labeled", "proposal", "2026-11-05T21:50:00Z", ["proposal"]))
-	) by GitHub
+	) by GitHub(headers("issues", "b-proposal"))
 	let names <- Deliveries.first(
 		"SELECT group_concat(number || ':' || label, ',') AS labels FROM (SELECT number, label FROM issue_labels ORDER BY number, label)",
 		[]
@@ -236,12 +227,12 @@ case "a label removed in the same second as another is added stays removed, what
 	let added = labelEvent("labeled", "accepted", "2026-11-05T21:50:00Z", ["proposal", "accepted"])
 	let removed = labelEvent("unlabeled", "proposal", "2026-11-05T21:50:00Z", ["accepted"])
 	let opened = openIssue("opened", "2026-11-05T21:46:31Z", ["proposal"])
-	let _ <- api.POST("/github", headers("issues", "a-opened"), opened) by GitHub
-	let _ <- api.POST("/github", headers("issues", "a-added"), added) by GitHub
-	let _ <- api.POST("/github", headers("issues", "a-removed"), removed) by GitHub
-	let _ <- api.POST("/github", headers("issues", "b-opened"), other(opened)) by GitHub
-	let _ <- api.POST("/github", headers("issues", "b-removed"), other(removed)) by GitHub
-	let _ <- api.POST("/github", headers("issues", "b-added"), other(added)) by GitHub
+	let _ <- api.POST("/github", opened) by GitHub(headers("issues", "a-opened"))
+	let _ <- api.POST("/github", added) by GitHub(headers("issues", "a-added"))
+	let _ <- api.POST("/github", removed) by GitHub(headers("issues", "a-removed"))
+	let _ <- api.POST("/github", other(opened)) by GitHub(headers("issues", "b-opened"))
+	let _ <- api.POST("/github", other(removed)) by GitHub(headers("issues", "b-removed"))
+	let _ <- api.POST("/github", other(added)) by GitHub(headers("issues", "b-added"))
 	let names <- Deliveries.first(
 		"SELECT group_concat(number || ':' || label, ',') AS labels FROM (SELECT number, label FROM issue_labels ORDER BY number, label)",
 		[]
@@ -250,12 +241,11 @@ case "a label removed in the same second as another is added stays removed, what
 }
 
 case "a reopened issue is open again, with no close time" {
-	let _ <- api.POST("/github", headers("issues", "closed"), Bytes.fromUtf8(closedIssue)) by GitHub
+	let _ <- api.POST("/github", Bytes.fromUtf8(closedIssue)) by GitHub(headers("issues", "closed"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "reopened"),
 		issueAt("reopened", "open", "\"reopened\"", "2026-11-06T09:00:00Z", "null", ["proposal"])
-	) by GitHub
+	) by GitHub(headers("issues", "reopened"))
 	let issue <- Deliveries.first("SELECT state, state_reason, closed_at FROM issues", [])
 	expect issue == Ok(Some("{\"state\":\"open\",\"state_reason\":\"reopened\",\"closed_at\":null}"))
 }
@@ -265,24 +255,21 @@ case "a maintainer's comment is the first response; a later one isn't, an earlie
 	stub AppAuth.token(_) returns Ok("ghs_test")
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "c-1"),
 		commentBy("created", "octo-maint", "User", "MEMBER", "2026-11-06T07:33:30Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "c-1"))
 	let first <- Deliveries.first("SELECT first_response_at, first_responder FROM issues", [])
 	expect first == Ok(Some("{\"first_response_at\":\"2026-11-06T07:33:30.000Z\",\"first_responder\":\"octo-maint\"}"))
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "c-2"),
 		commentBy("created", "other-maint", "User", "OWNER", "2026-11-06T08:00:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "c-2"))
 	let later <- Deliveries.first("SELECT first_response_at, first_responder FROM issues", [])
 	expect later == first
 	// Delivered late: a collaborator's comment from before the first one seen.
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "c-3"),
 		commentBy("created", "early-collab", "User", "COLLABORATOR", "2026-11-06T07:00:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "c-3"))
 	let earlier <- Deliveries.first("SELECT first_response_at, first_responder FROM issues", [])
 	expect earlier == Ok(Some("{\"first_response_at\":\"2026-11-06T07:00:00.000Z\",\"first_responder\":\"early-collab\"}"))
 	expect GitHubHttp.get never called
@@ -294,23 +281,19 @@ case "the author's own comment, bots' and an outsider's aren't responses, and a 
 	stub GitHubHttp.get(_, _) returns Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" })
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "own"),
 		Bytes.fromUtf8(commented)
-	) by GitHub
+	) by GitHub(headers("issue_comment", "own"))
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "bot"),
 		commentBy("created", "claude[bot]", "Bot", "CONTRIBUTOR", "2026-11-06T07:40:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "bot"))
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "outsider"),
 		commentBy("created", "a-reader", "User", "NONE", "2026-11-06T07:45:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "outsider"))
 	// A bot counts nowhere, even one GitHub reports as a member.
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "member-bot"),
 		commentBy(
 			"created",
 			"bynk-lang-pull-requests[bot]",
@@ -318,7 +301,7 @@ case "the author's own comment, bots' and an outsider's aren't responses, and a 
 			"MEMBER",
 			"2026-11-06T07:50:00Z"
 		)
-	) by GitHub
+	) by GitHub(headers("issue_comment", "member-bot"))
 	let issue <- Deliveries.first(
 		"SELECT state, comments, updated_at, first_response_at FROM issues",
 		[]
@@ -341,18 +324,16 @@ case "a maintainer whose membership is private counts, once GitHub confirms they
 	stub GitHubHttp.get(_, _) returns Ok(Response { status: 200, headers: Map.empty(), body: "{\"state\": \"active\", \"role\": \"member\"}" })
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "private"),
 		commentBy("created", "private-maint", "User", "CONTRIBUTOR", "2026-11-06T07:40:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "private"))
 	expect AppAuth.token called with installation == 1
 	expect GitHubHttp.get called with url == "https://api.github.com/orgs/bynk-lang/memberships/private-maint"
 	let first <- Deliveries.first("SELECT first_responder FROM issues", [])
 	expect first == Ok(Some("{\"first_responder\":\"private-maint\"}"))
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "private-again"),
 		commentBy("created", "Private-Maint", "User", "CONTRIBUTOR", "2026-11-06T07:30:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "private-again"))
 	expect GitHubHttp.get called once
 	let earlier <- Deliveries.first("SELECT first_response_at, first_responder FROM issues", [])
 	expect earlier == Ok(Some("{\"first_response_at\":\"2026-11-06T07:30:00.000Z\",\"first_responder\":\"Private-Maint\"}"))
@@ -369,9 +350,8 @@ case "a remembered answer is asked again after a day" {
 	expect seeded is Ok(_)
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "stale"),
 		commentBy("created", "a-reader", "User", "NONE", "2026-11-06T07:45:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "stale"))
 	expect GitHubHttp.get called once
 	let issue <- Deliveries.first("SELECT first_response_at FROM issues", [])
 	expect issue == Ok(Some("{\"first_response_at\":null}"))
@@ -384,9 +364,8 @@ case "if GitHub can't say whether a commenter belongs to the org, their comment 
 	stub GitHubHttp.get(_, _) returns Ok(Response { status: 403, headers: Map.empty(), body: "{\"message\": \"Resource not accessible by integration\"}" })
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "unknown"),
 		commentBy("created", "someone", "User", "CONTRIBUTOR", "2026-11-06T07:45:00Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "unknown"))
 	expect Logger.warn called once
 	let issue <- Deliveries.first("SELECT first_response_at FROM issues", [])
 	expect issue == Ok(Some("{\"first_response_at\":null}"))
@@ -397,9 +376,8 @@ case "if GitHub can't say whether a commenter belongs to the org, their comment 
 case "a deleted comment leaves the issue, and doesn't count as a response" {
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "deleted"),
 		commentBy("deleted", "octo-maint", "User", "MEMBER", "2026-11-06T07:33:30Z")
-	) by GitHub
+	) by GitHub(headers("issue_comment", "deleted"))
 	let issue <- Deliveries.first("SELECT state, first_response_at FROM issues", [])
 	expect issue == Ok(Some("{\"state\":\"open\",\"first_response_at\":null}"))
 }
@@ -407,24 +385,22 @@ case "a deleted comment leaves the issue, and doesn't count as a response" {
 case "a comment on a pull request records nothing" {
 	let _ <- api.POST(
 		"/github",
-		headers("issue_comment", "on-a-pr"),
 		Bytes.fromUtf8(
 			commented.replace(
 				"\"number\": 2982,",
 				"\"number\": 2982,\n    \"pull_request\": {\"url\": \"https://api.github.com/repos/bynk-lang/bynk/pulls/2982\"},"
 			)
 		)
-	) by GitHub
+	) by GitHub(headers("issue_comment", "on-a-pr"))
 	let count <- Deliveries.first("SELECT count(*) AS n FROM issues", [])
 	expect count == Ok(Some("{\"n\":0}"))
 	expect Logger.error never called
 }
 
 case "a deleted issue becomes a tombstone with no labels, which a late delivery can't revive" {
-	let _ <- api.POST("/github", headers("issues", "closed"), Bytes.fromUtf8(closedIssue)) by GitHub
+	let _ <- api.POST("/github", Bytes.fromUtf8(closedIssue)) by GitHub(headers("issues", "closed"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "deleted"),
 		issueAt(
 			"deleted",
 			"closed",
@@ -433,12 +409,11 @@ case "a deleted issue becomes a tombstone with no labels, which a late delivery 
 			"\"2026-11-06T08:51:18Z\"",
 			["proposal", "accepted"]
 		)
-	) by GitHub
+	) by GitHub(headers("issues", "deleted"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "late"),
 		labelEvent("labeled", "bug", "2026-11-06T10:00:00Z", ["bug"])
-	) by GitHub
+	) by GitHub(headers("issues", "late"))
 	let issue <- Deliveries.first("SELECT state FROM issues", [])
 	expect issue == Ok(Some("{\"state\":\"deleted\"}"))
 	let none <- Deliveries.first("SELECT count(*) AS n FROM issue_labels", [])
@@ -448,14 +423,12 @@ case "a deleted issue becomes a tombstone with no labels, which a late delivery 
 case "a transferred issue becomes a tombstone in the repository it left" {
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "opened"),
 		openIssue("opened", "2026-11-05T21:46:31Z", ["proposal"])
-	) by GitHub
+	) by GitHub(headers("issues", "opened"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "transferred"),
 		openIssue("transferred", "2026-11-05T22:00:00Z", ["proposal"])
-	) by GitHub
+	) by GitHub(headers("issues", "transferred"))
 	let issue <- Deliveries.first("SELECT repo, state FROM issues", [])
 	expect issue == Ok(Some("{\"repo\":\"bynk-lang/bynk\",\"state\":\"transferred\"}"))
 	let none <- Deliveries.first("SELECT count(*) AS n FROM issue_labels", [])
@@ -468,12 +441,11 @@ case "an issue's author whom GitHub reports as a contributor is a maintainer if 
 	stub GitHubHttp.get(_, _) returns Ok(Response { status: 200, headers: Map.empty(), body: "{\"state\": \"active\", \"role\": \"member\"}" })
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "private-author"),
 		Bytes.fromUtf8(closedIssue.replace(
 			"\"author_association\": \"MEMBER\"",
 			"\"author_association\": \"CONTRIBUTOR\""
 		))
-	) by GitHub
+	) by GitHub(headers("issues", "private-author"))
 	expect GitHubHttp.get called once with url == "https://api.github.com/orgs/bynk-lang/memberships/accuser"
 	let issue <- Deliveries.first("SELECT author_association, author_maintainer FROM issues", [])
 	expect issue == Ok(Some("{\"author_association\":\"CONTRIBUTOR\",\"author_maintainer\":1}"))
@@ -484,19 +456,17 @@ case "an issue's author outside the org isn't a maintainer; a member by associat
 	stub GitHubHttp.get(_, _) returns Ok(Response { status: 404, headers: Map.empty(), body: "{\"message\": \"Not Found\"}" })
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "outsider"),
 		Bytes.fromUtf8(closedIssue.replace(
 			"\"author_association\": \"MEMBER\"",
 			"\"author_association\": \"NONE\""
 		))
-	) by GitHub
+	) by GitHub(headers("issues", "outsider"))
 	let outside <- Deliveries.first("SELECT author_maintainer FROM issues", [])
 	expect outside == Ok(Some("{\"author_maintainer\":0}"))
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "member"),
 		Bytes.fromUtf8(closedIssue.replace("\"number\": 2982", "\"number\": 2983"))
-	) by GitHub
+	) by GitHub(headers("issues", "member"))
 	expect GitHubHttp.get called once
 	let member <- Deliveries.first("SELECT author_maintainer FROM issues WHERE number = 2983", [])
 	expect member == Ok(Some("{\"author_maintainer\":1}"))
@@ -510,18 +480,17 @@ case "if the org can't say whether an author belongs to it, the issue is recorde
 		"\"author_association\": \"MEMBER\"",
 		"\"author_association\": \"CONTRIBUTOR\""
 	)
-	let _ <- api.POST("/github", headers("issues", "known"), Bytes.fromUtf8(contributor)) by GitHub
+	let _ <- api.POST("/github", Bytes.fromUtf8(contributor)) by GitHub(headers("issues", "known"))
 	// The answer is older than a day now, and GitHub fails.
 	let aged <- Deliveries.run("UPDATE org_members SET checked_at = '2026-01-01T00:00:00.000Z'", [])
 	expect aged is Ok(_)
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "later"),
 		Bytes.fromUtf8(contributor.replace(
 			"\"updated_at\": \"2026-11-06T08:51:18Z\"",
 			"\"updated_at\": \"2026-11-06T10:00:00Z\""
 		))
-	) by GitHub
+	) by GitHub(headers("issues", "later"))
 	expect Logger.warn called once
 	let issue <- Deliveries.first("SELECT updated_at, author_maintainer FROM issues", [])
 	expect issue == Ok(Some("{\"updated_at\":\"2026-11-06T10:00:00.000Z\",\"author_maintainer\":1}"))
@@ -530,14 +499,13 @@ case "if the org can't say whether an author belongs to it, the issue is recorde
 case "an issue opened by a bot is marked as a bot's" {
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "bot-issue"),
 		Bytes.fromUtf8(
 			closedIssue.replace(
 				"\"login\": \"accuser\",\n      \"id\": 85733,\n      \"node_id\": \"MDQ6VXNlcjg1NzMz\",\n      \"type\": \"User\"",
 				"\"login\": \"github-actions[bot]\",\n      \"id\": 41898282,\n      \"node_id\": \"MDM6Qm90NDE4OTgyODI=\",\n      \"type\": \"Bot\""
 			)
 		)
-	) by GitHub
+	) by GitHub(headers("issues", "bot-issue"))
 	// A bot is never a maintainer, so the org isn't asked.
 	expect GitHubHttp.get never called
 	let issue <- Deliveries.first("SELECT author, author_is_bot, author_maintainer FROM issues", [])
@@ -547,14 +515,12 @@ case "an issue opened by a bot is marked as a bot's" {
 case "a redelivered issue changes nothing" {
 	let _ <- api.POST(
 		"/github",
-		headers("issues", "issue-1"),
 		Bytes.fromUtf8(closedIssue)
-	) by GitHub
+	) by GitHub(headers("issues", "issue-1"))
 	let again <- api.POST(
 		"/github",
-		headers("issues", "issue-1"),
 		Bytes.fromUtf8(closedIssue)
-	) by GitHub
+	) by GitHub(headers("issues", "issue-1"))
 	expect again == Ok("duplicate")
 	let count <- Deliveries.first("SELECT count(*) AS n FROM issues", [])
 	expect count == Ok(Some("{\"n\":1}"))
@@ -563,11 +529,10 @@ case "a redelivered issue changes nothing" {
 case "an issue payload that doesn't decode is logged, and the delivery is still recorded" {
 	let r <- api.POST(
 		"/github",
-		headers("issues", "bad"),
 		Bytes.fromUtf8(
 			"{\"action\": \"opened\", \"issue\": {\"number\": \"not a number\"}, \"repository\": {\"full_name\": \"bynk-lang/bynk\"}}"
 		)
-	) by GitHub
+	) by GitHub(headers("issues", "bad"))
 	expect r is Accepted(_)
 	expect Logger.error called once
 	let count <- Deliveries.first("SELECT count(*) AS n FROM issues", [])

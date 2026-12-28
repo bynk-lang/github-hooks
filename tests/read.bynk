@@ -39,16 +39,18 @@ case "a repository's activity leaves out other repositories" {
 }
 
 case "a recorded delivery comes back with its fields" {
-	let h = RequestHeaders.of(["X-GitHub-Event: push", "X-GitHub-Delivery: d-1"])
+	let h = GitHubEnvelope {
+		event: "push",
+		delivery: "d-1",
+	}
 	let _ <- api.POST(
 		"/github",
-		h,
 		Bytes.fromUtf8(
 			"""
 			{ "deleted": true, "repository": { "full_name": "bynk-lang/bynk" }, "sender": { "login": "octocat" } }
 			"""
 		)
-	) by GitHub
+	) by GitHub(h)
 	let r <- api.GET("/activity") by Reader("me")
 	let Ok(list) = r else {
 		expect false
