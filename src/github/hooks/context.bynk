@@ -104,6 +104,13 @@ shared with every caller.
 capability Edge = EdgeCache
 
 ---
+The value of a header GitHub sends with every delivery. One that is missing or
+empty is refused with a `400` before the handler runs, so an empty delivery id
+can never become a key that later empty ids collide with.
+---
+type HeaderText = String where NonEmpty
+
+---
 The `bynk-lang` GitHub App. GitHub signs every delivery with HMAC-SHA256 of the
 raw body under the App's webhook secret and sends it as
 `X-Hub-Signature-256: sha256=<hex>`. The compiler generates the check: it runs
@@ -114,7 +121,13 @@ GitHub signs no timestamp, so there is no replay window here. A replayed
 delivery carries a delivery id we have already recorded, and is acknowledged
 without being recorded twice.
 ---
-actor GitHub { auth = Signature(secret = "APP_WEBHOOK_SECRET", header = "X-Hub-Signature-256") }
+actor GitHub {
+	auth = Signature(secret = "APP_WEBHOOK_SECRET", header = "X-Hub-Signature-256")
+	--- What happened: `issues`, `push`, `workflow_run` and so on.
+	envelope event: HeaderText = Header("X-GitHub-Event")
+	--- GitHub's id for the delivery, the same when it is sent again.
+	envelope delivery: HeaderText = Header("X-GitHub-Delivery")
+}
 
 ---
 Who may read recorded activity: a caller presenting a JWT signed (HS256) with

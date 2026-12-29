@@ -2,8 +2,8 @@ suite github.welcome
 
 case "a first-timer's opened issue is welcomed" {
 	let Ok(d) = read(
-		Some("issues"),
-		Some("d-1"),
+		"issues",
+		"d-1",
 		Bytes.fromUtf8(
 			"""
 			{ "action": "opened", "repository": { "full_name": "bynk-lang/github-hooks-sandbox" },
@@ -39,7 +39,7 @@ case "a first pull request in the repository is welcomed" {
 		  "pull_request": { "number": 3, "user": { "login": "pr-author" }, "author_association": "FIRST_TIME_CONTRIBUTOR" } }
 		"""
 	)
-	let Ok(d) = read(Some("pull_request"), Some("d-2"), body) else {
+	let Ok(d) = read("pull_request", "d-2", body) else {
 		expect false
 	}
 	let Some(w) = welcomeFor(d, body) else {
@@ -68,16 +68,16 @@ case "contributors, bots and other actions get no welcome" {
 		  "issue": { "number": 3, "user": { "login": "newcomer" }, "author_association": "FIRST_TIMER" } }
 		"""
 	)
-	let Ok(dk) = read(Some("issues"), Some("k"), known) else {
+	let Ok(dk) = read("issues", "k", known) else {
 		expect false
 	}
-	let Ok(db) = read(Some("issues"), Some("b"), bot) else {
+	let Ok(db) = read("issues", "b", bot) else {
 		expect false
 	}
-	let Ok(dc) = read(Some("issues"), Some("c"), closed) else {
+	let Ok(dc) = read("issues", "c", closed) else {
 		expect false
 	}
-	let Ok(dp) = read(Some("push"), Some("p"), known) else {
+	let Ok(dp) = read("push", "p", known) else {
 		expect false
 	}
 	expect welcomeFor(dk, known) == None
@@ -91,7 +91,7 @@ case "the welcomed associations can be widened, for a sandbox" {
 	{ "action": "opened", "repository": { "full_name": "o/r" }, "installation": { "id": 1 },
 	  "issue": { "number": 1, "user": { "login": "owner" }, "author_association": "OWNER" } }
 	""")
-	let Ok(d) = read(Some("issues"), Some("d"), body) else {
+	let Ok(d) = read("issues", "d", body) else {
 		expect false
 	}
 	expect welcomeFor(d, body) == None
@@ -105,7 +105,7 @@ case "a delivery without an installation gets no welcome" {
 		  "issue": { "number": 1, "user": { "login": "newcomer" }, "author_association": "FIRST_TIMER" } }
 		"""
 	)
-	let Ok(d) = read(Some("issues"), Some("d"), body) else {
+	let Ok(d) = read("issues", "d", body) else {
 		expect false
 	}
 	expect welcomeFor(d, body) == None
@@ -161,22 +161,22 @@ case "a skipped welcome says why, and other deliveries say nothing" {
 		  "issue": { "number": 5, "user": { "login": "newcomer" }, "author_association": "FIRST_TIMER" } }
 		"""
 	)
-	let Ok(dm) = read(Some("issues"), Some("m"), member) else {
+	let Ok(dm) = read("issues", "m", member) else {
 		expect false
 	}
-	let Ok(db) = read(Some("pull_request"), Some("b"), bot) else {
+	let Ok(db) = read("pull_request", "b", bot) else {
 		expect false
 	}
-	let Ok(du) = read(Some("issues"), Some("u"), uninstalled) else {
+	let Ok(du) = read("issues", "u", uninstalled) else {
 		expect false
 	}
-	let Ok(dx) = read(Some("issues"), Some("x"), malformed) else {
+	let Ok(dx) = read("issues", "x", malformed) else {
 		expect false
 	}
-	let Ok(dc) = read(Some("issues"), Some("c"), closed) else {
+	let Ok(dc) = read("issues", "c", closed) else {
 		expect false
 	}
-	let Ok(dp) = read(Some("push"), Some("p"), member) else {
+	let Ok(dp) = read("push", "p", member) else {
 		expect false
 	}
 	expect skipReason(

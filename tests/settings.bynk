@@ -390,8 +390,11 @@ case "Mine lists a file GitHub won't give, and a read that mends it drops it" {
 // Pushes.
 
 --- A `push` delivery's headers.
-fn pushHeaders(id: String) -> RequestHeaders {
-	RequestHeaders.of(["X-GitHub-Event: push", "X-GitHub-Delivery: \(id)"])
+fn pushHeaders(id: HeaderText) -> GitHubEnvelope {
+	GitHubEnvelope {
+		event: "push",
+		delivery: id,
+	}
 }
 
 --- A push of `commits` (JSON) to `ref` of `bynk-lang/secret`, whose default branch is `main`, by installation 42.
@@ -420,9 +423,8 @@ case "a push to the default branch that changes the file drops the cache and rea
 	let _ <- settingsFor(42, "bynk-lang/secret")
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-1"),
 		push("refs/heads/main", "[\(commit(ELSEWHERE, "", "")), \(commit("", TOUCHED, ""))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-1"))
 	expect Tokens.delete called with key == "settings:bynk-lang/secret"
 	expect Tokens.delete called with key == "settings-unreadable:bynk-lang/secret"
 	expect GitHubHttp.get called with url == CONTENTS
@@ -442,9 +444,8 @@ case "a push that changes the file forgets a refusal, so the file is read at onc
 	let _ <- settingsFor(42, "bynk-lang/secret")
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-mend"),
 		push("refs/heads/main", "[\(commit("", TOUCHED, ""))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-mend"))
 	expect LiveFeed.publishMaintainers called once with e.kind == "settings" && e.status == "decoded"
 	let s <- settingsFor(42, "bynk-lang/secret")
 	expect s.nudges.after_days == 5
@@ -455,14 +456,12 @@ case "adding or removing the file counts too" {
 	stub GitHubHttp.get(_, _) returns each [goodFile(), answer(404, "{\"message\": \"Not Found\"}")]
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-add"),
 		push("refs/heads/main", "[\(commit(TOUCHED, "", ""))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-add"))
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-rm"),
 		push("refs/heads/main", "[\(commit("", "", TOUCHED))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-rm"))
 	expect Tokens.delete called 4 times
 	expect LiveFeed.publishMaintainers called once with e.kind == "settings" && e.status == "decoded"
 	expect LiveFeed.publishMaintainers called once with e.kind == "settings" && e.status == "missing"
@@ -473,16 +472,14 @@ case "a push with as many commits as GitHub lists may hide the file, so it count
 	let twenty = elsewhere(20)
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-big"),
 		push("refs/heads/main", "[\(joined(twenty, ", "))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-big"))
 	expect GitHubHttp.get called once with url == PUSHED
 	let nineteen = elsewhere(19)
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-19"),
 		push("refs/heads/main", "[\(joined(nineteen, ", "))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-19"))
 	expect GitHubHttp.get called once
 }
 
@@ -490,20 +487,17 @@ case "a push elsewhere, or that doesn't change the file, leaves the settings be"
 	stub GitHubHttp.get(_, _) returns goodFile()
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-branch"),
 		push("refs/heads/feature", "[\(commit("", TOUCHED, ""))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-branch"))
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-tag"),
 		push("refs/tags/main", "[\(commit("", TOUCHED, ""))]")
-	) by GitHub
+	) by GitHub(pushHeaders("push-tag"))
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-readme"),
 		push("refs/heads/main", "[\(commit(ELSEWHERE, ELSEWHERE, ELSEWHERE))]")
-	) by GitHub
-	let _ <- api.POST("/github", pushHeaders("push-none"), push("refs/heads/main", "[]")) by GitHub
+	) by GitHub(pushHeaders("push-readme"))
+	let _ <- api.POST("/github", push("refs/heads/main", "[]")) by GitHub(pushHeaders("push-none"))
 	expect Tokens.delete never called
 	expect GitHubHttp.get never called
 	expect LiveFeed.publishMaintainers never called
@@ -512,11 +506,10 @@ case "a push elsewhere, or that doesn't change the file, leaves the settings be"
 case "a push without an installation drops the cache, and the next feature reads it" {
 	let _ <- api.POST(
 		"/github",
-		pushHeaders("push-noinst"),
 		Bytes.fromUtf8(
 			"{\"ref\": \"refs/heads/main\", \"repository\": {\"full_name\": \"bynk-lang/secret\", \"default_branch\": \"main\"}, \"after\": \"c0ffee\", \"commits\": [\(commit("", TOUCHED, ""))]}"
 		)
-	) by GitHub
+	) by GitHub(pushHeaders("push-noinst"))
 	expect Tokens.delete called with key == "settings:bynk-lang/secret"
 	expect GitHubHttp.get never called
 	expect LiveFeed.publishMaintainers never called

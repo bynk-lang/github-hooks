@@ -41,16 +41,18 @@ fn openPull(action: String, draft: Bool, updated: String) -> Bytes {
 }
 
 --- A delivery's headers.
-fn headers(event: String, id: String) -> RequestHeaders {
-	RequestHeaders.of(["X-GitHub-Event: \(event)", "X-GitHub-Delivery: \(id)"])
+fn headers(event: HeaderText, id: HeaderText) -> GitHubEnvelope {
+	GitHubEnvelope {
+		event: event,
+		delivery: id,
+	}
 }
 
 case "a merged pull request is recorded with its times, size and author" {
 	let r <- api.POST(
 		"/github",
-		headers("pull_request", "pr-1"),
 		Bytes.fromUtf8(mergedPull)
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-1"))
 	expect r is Accepted(_)
 	let row <- Deliveries.first(
 		"""
@@ -75,29 +77,24 @@ case "a merged pull request is recorded with its times, size and author" {
 case "a draft's life: ready, pushed to, queued, dequeued and merged" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-open"),
 		openPull("opened", true, "2026-11-05T07:54:42Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-open"))
 	let opened <- Deliveries.first("SELECT state, draft, ready_at FROM pull_requests", [])
 	expect opened == Ok(Some("{\"state\":\"open\",\"draft\":1,\"ready_at\":null}"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-ready"),
 		openPull("ready_for_review", false, "2026-11-05T08:03:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-ready"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-push"),
 		openPull("synchronize", false, "2026-11-05T08:05:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-push"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-enq"),
 		openPull("enqueued", false, "2026-11-05T08:06:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-enq"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-deq"),
 		pullAt(
 			"dequeued",
 			", \"reason\": \"CI_FAILURE\"",
@@ -107,12 +104,11 @@ case "a draft's life: ready, pushed to, queued, dequeued and merged" {
 			"null",
 			"null"
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-deq"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-merged"),
 		Bytes.fromUtf8(mergedPull)
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-merged"))
 	let row <- Deliveries.first(
 		"SELECT state, draft, opened_at, ready_at, merged_at, (SELECT count(*) FROM pull_requests) AS n FROM pull_requests",
 		[]
@@ -129,9 +125,8 @@ case "a draft's life: ready, pushed to, queued, dequeued and merged" {
 case "a pull request opened ready is ready when it opened" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-open"),
 		openPull("opened", false, "2026-11-05T07:54:43Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-open"))
 	let row <- Deliveries.first("SELECT ready_at FROM pull_requests", [])
 	expect row == Ok(Some("{\"ready_at\":\"2026-11-05T07:54:42.000Z\"}"))
 }
@@ -139,19 +134,16 @@ case "a pull request opened ready is ready when it opened" {
 case "a late delivery never undoes a merge, but still says when the PR was ready" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-merged"),
 		Bytes.fromUtf8(mergedPull)
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-merged"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-push"),
 		openPull("synchronize", false, "2026-11-05T08:05:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-push"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-ready"),
 		openPull("ready_for_review", false, "2026-11-05T08:03:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-ready"))
 	let row <- Deliveries.first(
 		"SELECT state, merged_at, ready_at, updated_at FROM pull_requests",
 		[]
@@ -162,19 +154,16 @@ case "a late delivery never undoes a merge, but still says when the PR was ready
 case "ready_at only moves earlier" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-ready-2"),
 		openPull("ready_for_review", false, "2026-11-05T08:04:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-ready-2"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-ready-1"),
 		openPull("ready_for_review", false, "2026-11-05T08:01:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-ready-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-ready-3"),
 		openPull("ready_for_review", false, "2026-11-05T08:06:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-ready-3"))
 	let row <- Deliveries.first("SELECT ready_at FROM pull_requests", [])
 	expect row == Ok(Some("{\"ready_at\":\"2026-11-05T08:01:00.000Z\"}"))
 }
@@ -182,14 +171,12 @@ case "ready_at only moves earlier" {
 case "a redelivered moment is recorded once" {
 	let first <- api.POST(
 		"/github",
-		headers("pull_request", "pr-enq"),
 		openPull("enqueued", false, "2026-11-05T08:06:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-enq"))
 	let again <- api.POST(
 		"/github",
-		headers("pull_request", "pr-enq"),
 		openPull("enqueued", false, "2026-11-05T08:06:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-enq"))
 	expect first is Accepted(_)
 	expect again is Ok("duplicate")
 	let n <- Deliveries.first("SELECT count(*) AS n FROM pull_request_events", [])
@@ -200,13 +187,12 @@ case "a redelivered moment is recorded once" {
 case "a delivery without sizes keeps the last known ones" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-push"),
 		openPull("synchronize", false, "2026-11-05T08:05:00Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-push"))
 	let bare = Bytes.fromUtf8(mergedPull
 		.replace("\"commits\": 4,", "")
 		.replace("\"additions\": 776,", ""))
-	let _ <- api.POST("/github", headers("pull_request", "pr-merged"), bare) by GitHub
+	let _ <- api.POST("/github", bare) by GitHub(headers("pull_request", "pr-merged"))
 	let row <- Deliveries.first(
 		"SELECT state, commits, additions, deletions FROM pull_requests",
 		[]
@@ -218,7 +204,7 @@ case "a pull request by a bot is marked as one" {
 	let byBot = Bytes.fromUtf8(mergedPull
 		.replace("\"type\": \"User\"", "\"type\": \"Bot\"")
 		.replace("\"login\": \"accuser\"", "\"login\": \"github-actions[bot]\""))
-	let _ <- api.POST("/github", headers("pull_request", "pr-bot"), byBot) by GitHub
+	let _ <- api.POST("/github", byBot) by GitHub(headers("pull_request", "pr-bot"))
 	let row <- Deliveries.first("SELECT author, author_is_bot FROM pull_requests", [])
 	expect row == Ok(Some("{\"author\":\"github-actions[bot]\",\"author_is_bot\":1}"))
 }
@@ -226,9 +212,8 @@ case "a pull request by a bot is marked as one" {
 case "a review is recorded, and a dismissal updates it" {
 	let r <- api.POST(
 		"/github",
-		headers("pull_request_review", "rv-1"),
 		Bytes.fromUtf8(review)
-	) by GitHub
+	) by GitHub(headers("pull_request_review", "rv-1"))
 	expect r is Accepted(_)
 	let row <- Deliveries.first(
 		"SELECT review_id, repo, number, reviewer, reviewer_is_bot, state, submitted_at FROM pull_request_reviews",
@@ -238,7 +223,7 @@ case "a review is recorded, and a dismissal updates it" {
 	let dismissed = Bytes.fromUtf8(review
 		.replace("\"action\": \"submitted\"", "\"action\": \"dismissed\"")
 		.replace("\"state\": \"COMMENTED\"", "\"state\": \"DISMISSED\""))
-	let _ <- api.POST("/github", headers("pull_request_review", "rv-2"), dismissed) by GitHub
+	let _ <- api.POST("/github", dismissed) by GitHub(headers("pull_request_review", "rv-2"))
 	let after <- Deliveries.first(
 		"SELECT state, submitted_at, (SELECT count(*) FROM pull_request_reviews) AS n FROM pull_request_reviews",
 		[]
@@ -252,9 +237,8 @@ case "a review is recorded, and a dismissal updates it" {
 case "a pull_request that doesn't decode is logged, and the delivery is still recorded" {
 	let r <- api.POST(
 		"/github",
-		headers("pull_request", "pr-bad"),
 		Bytes.fromUtf8("{\"action\": \"opened\"}")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-bad"))
 	expect r is Accepted(_)
 	expect Logger.error called once with msg.startsWith("could not read pull request from pr-bad")
 	let n <- Deliveries.first("SELECT count(*) AS n FROM pull_requests", [])
@@ -271,10 +255,9 @@ case "a dismissal is final, whichever order the deliveries arrive in" {
 	))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request_review", "rv-dismissed"),
 		dismissed
-	) by GitHub
-	let _ <- api.POST("/github", headers("pull_request_review", "rv-approved"), approved) by GitHub
+	) by GitHub(headers("pull_request_review", "rv-dismissed"))
+	let _ <- api.POST("/github", approved) by GitHub(headers("pull_request_review", "rv-approved"))
 	let row <- Deliveries.first("SELECT state FROM pull_request_reviews", [])
 	expect row == Ok(Some("{\"state\":\"dismissed\"}"))
 }
@@ -282,28 +265,24 @@ case "a dismissal is final, whichever order the deliveries arrive in" {
 case "in the same second, a delivery never takes a PR out of merged, but still moves an open one on" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-merged"),
 		Bytes.fromUtf8(mergedPull)
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-merged"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-labelled"),
 		openPull("labeled", false, "2026-11-05T08:10:14Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-labelled"))
 	let merged <- Deliveries.first("SELECT state, merged_at FROM pull_requests", [])
 	expect merged == Ok(Some("{\"state\":\"merged\",\"merged_at\":\"2026-11-05T08:10:11.000Z\"}"))
 	// Opened as a draft and marked ready within one second: the ready one applies.
 	let _ <- Deliveries.run("DELETE FROM pull_requests", [])
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-open"),
 		openPull("opened", true, "2026-11-05T07:54:42Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-open"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-ready"),
 		openPull("ready_for_review", false, "2026-11-05T07:54:42Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-ready"))
 	let ready <- Deliveries.first("SELECT state, draft, ready_at FROM pull_requests", [])
 	expect ready == Ok(Some("{\"state\":\"open\",\"draft\":0,\"ready_at\":\"2026-11-05T07:54:42.000Z\"}"))
 }
@@ -313,22 +292,19 @@ case "the merge commit is kept only once the pull request has merged" {
 	// is never on the base branch, so no release could ship it.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-open"),
 		openPull("opened", false, "2026-11-05T07:54:42Z")
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-open"))
 	let open <- Deliveries.first("SELECT merge_commit_sha FROM pull_requests", [])
 	expect open == Ok(Some("{\"merge_commit_sha\":null}"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-merged"),
 		Bytes.fromUtf8(mergedPull)
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-merged"))
 	let merged <- Deliveries.first("SELECT merge_commit_sha FROM pull_requests", [])
 	expect merged == Ok(Some("{\"merge_commit_sha\":\"5c1ea97f111ced1e27160467b9268efeedf216a7\"}"))
 	// A later delivery that names none keeps it.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "pr-edited"),
 		Bytes.fromUtf8(mergedPull
 			.replace("\"action\": \"closed\"", "\"action\": \"edited\"")
 			.replace(
@@ -339,7 +315,7 @@ case "the merge commit is kept only once the pull request has merged" {
 				"\"merge_commit_sha\": \"5c1ea97f111ced1e27160467b9268efeedf216a7\"",
 				"\"merge_commit_sha\": null"
 			))
-	) by GitHub
+	) by GitHub(headers("pull_request", "pr-edited"))
 	let edited <- Deliveries.first("SELECT updated_at FROM pull_requests", [])
 	expect edited == Ok(Some("{\"updated_at\":\"2026-11-05T08:20:00.000Z\"}"))
 	let kept <- Deliveries.first("SELECT merge_commit_sha FROM pull_requests", [])
@@ -391,7 +367,6 @@ fn requested(names: String) -> Result[Option[Waiting], SqlReadError] {
 case "a pull request records its head commit and whose review it waits on" {
 	let r <- api.POST(
 		"/github",
-		headers("pull_request", "rq-1"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"b-person\", \"type\": \"User\"}",
@@ -399,7 +374,7 @@ case "a pull request records its head commit and whose review it waits on" {
 			["a-person", "b-person"],
 			["core"]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-1"))
 	expect r is Accepted(_)
 	let sha <- Deliveries.first("SELECT head_sha FROM pull_requests WHERE number = 25", [])
 	expect sha == Ok(Some("{\"head_sha\":\"b65fe31d2f057a5af17713d14e71dae5b28fd600\"}"))
@@ -413,7 +388,6 @@ case "requests made in the same second combine, and a removal or a review takes 
 	// each adds the one it names.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-2"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -421,10 +395,9 @@ case "requests made in the same second combine, and a removal or a review takes 
 			["a-person", "c-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-2"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-1"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"a-person\", \"type\": \"User\"}",
@@ -432,12 +405,11 @@ case "requests made in the same second combine, and a removal or a review takes 
 			["a-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-1"))
 	let both <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect both == requested("a-person,c-person")
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-3"),
 		requesting(
 			"review_request_removed",
 			", \"requested_team\": {\"slug\": \"core\"}",
@@ -445,10 +417,9 @@ case "requests made in the same second combine, and a removal or a review takes 
 			["a-person", "c-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-3"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-4"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -456,7 +427,7 @@ case "requests made in the same second combine, and a removal or a review takes 
 			["a-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-4"))
 	let removed <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect removed == requested("a-person")
 	// Reviewing satisfies the request, as GitHub has it: a review submitted
@@ -467,7 +438,7 @@ case "requests made in the same second combine, and a removal or a review takes 
 			"\"submitted_at\": \"2026-11-05T08:06:04Z\"",
 			"\"submitted_at\": \"2026-11-05T09:03:00Z\""
 		))
-	let _ <- api.POST("/github", headers("pull_request_review", "rv-9"), reviewed) by GitHub
+	let _ <- api.POST("/github", reviewed) by GitHub(headers("pull_request_review", "rv-9"))
 	let after <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect after == requested("")
 }
@@ -476,7 +447,6 @@ case "a removal that arrives before the request it undoes still wins (#68)" {
 	// A CODEOWNERS request withdrawn a minute later, delivered the other way round.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rm-1"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -484,10 +454,9 @@ case "a removal that arrives before the request it undoes still wins (#68)" {
 			[],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rm-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-1"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -495,7 +464,7 @@ case "a removal that arrives before the request it undoes still wins (#68)" {
 			["c-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-1"))
 	let waiting <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect waiting == requested("")
 }
@@ -507,10 +476,9 @@ case "a review that arrives before the request it answers still takes it off (#6
 			"\"submitted_at\": \"2026-11-05T08:06:04Z\"",
 			"\"submitted_at\": \"2026-11-05T09:03:00Z\""
 		))
-	let _ <- api.POST("/github", headers("pull_request_review", "rv-1"), reviewed) by GitHub
+	let _ <- api.POST("/github", reviewed) by GitHub(headers("pull_request_review", "rv-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-1"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"a-person\", \"type\": \"User\"}",
@@ -518,7 +486,7 @@ case "a review that arrives before the request it answers still takes it off (#6
 			["a-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-1"))
 	let waiting <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect waiting == requested("")
 }
@@ -528,7 +496,6 @@ case "a request made after a removal or a review stays, whichever arrives first 
 	// and delivered before both.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-5"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"a-person\", \"type\": \"User\"}",
@@ -536,10 +503,9 @@ case "a request made after a removal or a review stays, whichever arrives first 
 			["a-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-5"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rm-1"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"a-person\", \"type\": \"User\"}",
@@ -547,14 +513,14 @@ case "a request made after a removal or a review stays, whichever arrives first 
 			[],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rm-1"))
 	let reviewed = Bytes.fromUtf8(review
 		.replace("\"login\": \"accuser\"", "\"login\": \"a-person\"")
 		.replace(
 			"\"submitted_at\": \"2026-11-05T08:06:04Z\"",
 			"\"submitted_at\": \"2026-11-05T09:03:00Z\""
 		))
-	let _ <- api.POST("/github", headers("pull_request_review", "rv-1"), reviewed) by GitHub
+	let _ <- api.POST("/github", reviewed) by GitHub(headers("pull_request_review", "rv-1"))
 	let waiting <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect waiting == requested("a-person")
 }
@@ -564,7 +530,6 @@ case "a late, older removal doesn't move a newer one back (#68)" {
 	// 09:03: the 09:05 removal still undoes it.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rm-5"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -572,10 +537,9 @@ case "a late, older removal doesn't move a newer one back (#68)" {
 			[],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rm-5"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rm-1"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -583,10 +547,9 @@ case "a late, older removal doesn't move a newer one back (#68)" {
 			[],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rm-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-3"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -594,7 +557,7 @@ case "a late, older removal doesn't move a newer one back (#68)" {
 			["c-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-3"))
 	let waiting <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect waiting == requested("")
 }
@@ -610,10 +573,9 @@ case "an old request redelivered after its tombstone has gone changes nothing (#
 		["c-person"],
 		[]
 	)
-	let _ <- api.POST("/github", headers("pull_request", "rq-1"), asked) by GitHub
+	let _ <- api.POST("/github", asked) by GitHub(headers("pull_request", "rq-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rm-1"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -621,15 +583,14 @@ case "an old request redelivered after its tombstone has gone changes nothing (#
 			[],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rm-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "ed-1"),
 		requesting("edited", "", "2026-11-05T09:10:00Z", [], [])
-	) by GitHub
+	) by GitHub(headers("pull_request", "ed-1"))
 	let settled <- Deliveries.first("SELECT count(*) AS n FROM pull_request_review_tombstones", [])
 	expect settled == Ok(Some("{\"n\":0}"))
-	let _ <- api.POST("/github", headers("pull_request", "rq-1-again"), asked) by GitHub
+	let _ <- api.POST("/github", asked) by GitHub(headers("pull_request", "rq-1-again"))
 	let waiting <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect waiting == requested("")
 }
@@ -637,7 +598,6 @@ case "an old request redelivered after its tombstone has gone changes nothing (#
 case "a newer set settles a removal: who it lists is asked again, and the tombstone goes (#68)" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rm-1"),
 		requesting(
 			"review_request_removed",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -645,12 +605,11 @@ case "a newer set settles a removal: who it lists is asked again, and the tombst
 			[],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "rm-1"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "ed-1"),
 		requesting("edited", "", "2026-11-05T09:10:00Z", ["c-person"], [])
-	) by GitHub
+	) by GitHub(headers("pull_request", "ed-1"))
 	let waiting <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect waiting == requested("c-person")
 	let left <- Deliveries.first("SELECT count(*) AS n FROM pull_request_review_tombstones", [])
@@ -660,21 +619,18 @@ case "a newer set settles a removal: who it lists is asked again, and the tombst
 case "a strictly newer delivery's set replaces the requests, and an older one changes nothing" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-5"),
 		requesting("edited", "", "2026-11-05T09:05:00Z", ["a-person", "b-person"], ["core"])
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-5"))
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-6"),
 		requesting("edited", "", "2026-11-05T09:01:00Z", ["z-late"], [])
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-6"))
 	let kept <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect kept == requested("@core,a-person,b-person")
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "rq-7"),
 		requesting("edited", "", "2026-11-05T09:10:00Z", [], [])
-	) by GitHub
+	) by GitHub(headers("pull_request", "rq-7"))
 	let cleared <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect cleared == requested("")
 }
@@ -690,16 +646,14 @@ fn without(body: Bytes, key: String) -> Bytes {
 case "a delivery without the lists leaves the requests; one with only reviewers still sets them (#68)" {
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "set-1"),
 		requesting("edited", "", "2026-11-05T09:00:00Z", ["a-person", "b-person"], ["core"])
-	) by GitHub
+	) by GitHub(headers("pull_request", "set-1"))
 	let asked <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect asked == requested("@core,a-person,b-person")
 	// Newer, but saying nothing about who is asked: nothing changes. It is
 	// processed (the row moves to 09:05), so the requests are kept, not missed.
 	let none <- api.POST(
 		"/github",
-		headers("pull_request", "none-1"),
 		without(
 			without(
 				requesting("edited", "", "2026-11-05T09:05:00Z", [], []),
@@ -707,7 +661,7 @@ case "a delivery without the lists leaves the requests; one with only reviewers 
 			),
 			"requested_teams"
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "none-1"))
 	expect none is Accepted(_)
 	let moved <- Deliveries.firstAs[Updated](
 		"FROM pull_requests WHERE repo = 'bynk-lang/github-hooks' AND number = 25",
@@ -719,12 +673,11 @@ case "a delivery without the lists leaves the requests; one with only reviewers 
 	// Newer still, with the reviewers alone: that is a set, and it applies.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "users-1"),
 		without(
 			requesting("edited", "", "2026-11-05T09:10:00Z", ["a-person"], []),
 			"requested_teams"
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "users-1"))
 	let narrowed <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect narrowed == requested("a-person")
 }
@@ -735,7 +688,6 @@ case "within one second, the change a delivery names decides, team or person (#6
 	// takes the team off.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "team-1"),
 		requesting(
 			"review_requested",
 			", \"requested_team\": {\"slug\": \"core\"}",
@@ -743,12 +695,11 @@ case "within one second, the change a delivery names decides, team or person (#6
 			[],
 			["core"]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "team-1"))
 	let asked <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect asked == requested("@core")
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "team-1-off"),
 		requesting(
 			"review_request_removed",
 			", \"requested_team\": {\"slug\": \"core\"}",
@@ -756,14 +707,13 @@ case "within one second, the change a delivery names decides, team or person (#6
 			[],
 			["core"]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "team-1-off"))
 	let off <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect off == requested("")
 	// Asked again in that same second, the removal still wins: the order
 	// within a second is unknown, and the tombstone is as new (`>=`).
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "team-1-again"),
 		requesting(
 			"review_requested",
 			", \"requested_team\": {\"slug\": \"core\"}",
@@ -771,14 +721,13 @@ case "within one second, the change a delivery names decides, team or person (#6
 			[],
 			["core"]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "team-1-again"))
 	let stillOff <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect stillOff == requested("")
 	// And a request in that same second, which its set can't add either, is
 	// added by the change it names.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "person-1"),
 		requesting(
 			"review_requested",
 			", \"requested_reviewer\": {\"login\": \"c-person\", \"type\": \"User\"}",
@@ -786,14 +735,13 @@ case "within one second, the change a delivery names decides, team or person (#6
 			["c-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "person-1"))
 	let on <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect on == requested("c-person")
 	// Only `review_requested` adds: another action that names a reviewer
 	// anyway, in the same second, adds nothing.
 	let _ <- api.POST(
 		"/github",
-		headers("pull_request", "edited-1"),
 		requesting(
 			"edited",
 			", \"requested_reviewer\": {\"login\": \"d-person\", \"type\": \"User\"}",
@@ -801,7 +749,7 @@ case "within one second, the change a delivery names decides, team or person (#6
 			["c-person"],
 			[]
 		)
-	) by GitHub
+	) by GitHub(headers("pull_request", "edited-1"))
 	let still <- Deliveries.firstAs[Waiting](WAITING_SQL, [])
 	expect still == requested("c-person")
 }

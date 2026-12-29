@@ -36,10 +36,12 @@ GitHub App ──POST /github──▶ signature check ──▶ read headers + 
    The compiler generates the check: HMAC-SHA256 over the exact bytes received,
    compared in constant time, before the handler runs. Anything unsigned or
    forged gets `401`.
-2. **Read.** The handler takes the raw body (`@raw`) and the request headers.
-   [`github.events.read`](src/github/events.bynk) takes the event name from
-   `X-GitHub-Event`, the delivery id from `X-GitHub-Delivery`, and decodes the
-   fields every event shares (`action`, `repository`, `sender`, `organization`,
+2. **Read.** The same actor names the headers GitHub sends, with
+   [`envelope`](https://bynk-lang.org/reference/actors/#envelope): the event from
+   `X-GitHub-Event` and the delivery id from `X-GitHub-Delivery`. The Worker
+   reads them once the signature is verified, and the handler takes the raw body
+   (`@raw`). [`github.events.read`](src/github/events.bynk) decodes the fields
+   every event shares (`action`, `repository`, `sender`, `organization`,
    `installation`). Every other key is ignored, so a large `push` decodes into
    a small record. A missing or empty header, or a body that isn't JSON, is `400`.
 3. **Record.** One row per delivery in the `deliveries` table

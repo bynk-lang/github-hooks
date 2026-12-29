@@ -8,25 +8,51 @@ suite github.hooks as system {
 	}
 
 	case "a signed delivery is accepted" {
-		let h = RequestHeaders.of(["X-GitHub-Event: ping", "X-GitHub-Delivery: s-1"])
-		let r <- api.POST("/github", h, Bytes.fromUtf8("{\"zen\": \"Design for failure.\"}"))
+		let h = GitHubEnvelope {
+			event: "ping",
+			delivery: "s-1",
+		}
+		let r <- api.POST(
+			"/github",
+			Bytes.fromUtf8("{\"zen\": \"Design for failure.\"}")
+		) by GitHub(h)
 		expect r == Accepted("recorded")
 	}
 
 	case "a signed redelivery is acknowledged" {
-		let h = RequestHeaders.of(["X-GitHub-Event: ping", "X-GitHub-Delivery: s-2"])
-		let a <- api.POST("/github", h, Bytes.fromUtf8("{}"))
-		let b <- api.POST("/github", h, Bytes.fromUtf8("{}"))
+		let h = GitHubEnvelope {
+			event: "ping",
+			delivery: "s-2",
+		}
+		let a <- api.POST("/github", Bytes.fromUtf8("{}")) by GitHub(h)
+		let b <- api.POST("/github", Bytes.fromUtf8("{}")) by GitHub(h)
 		expect a == Accepted("recorded")
 		expect b == Ok("duplicate")
 	}
 
 	case "unsigned and forged deliveries are refused before the handler runs" {
 		let h = RequestHeaders.of(["X-GitHub-Event: ping", "X-GitHub-Delivery: s-3"])
-		let none <- api.POST("/github", h, Bytes.fromUtf8("{}")) by Nobody
-		let forged <- api.POST("/github", h, Bytes.fromUtf8("{}")) by Forged
+		let none <- api.POST("/github", Bytes.fromUtf8("{}"), h) by Nobody
+		let forged <- api.POST("/github", Bytes.fromUtf8("{}"), h) by Forged
 		expect none is Rejected(Unauthorized)
 		expect forged is Rejected(Unauthorized)
+	}
+
+	case "a signed delivery without GitHub's headers is refused before the handler runs" {
+		let none <- api.POST("/github", Wire("{}"), RequestHeaders.of([])) by GitHub
+		let noId <- api.POST(
+			"/github",
+			Wire("{}"),
+			RequestHeaders.of(["X-GitHub-Event: ping"])
+		) by GitHub
+		let emptyId <- api.POST(
+			"/github",
+			Wire("{}"),
+			RequestHeaders.of(["X-GitHub-Event: ping", "X-GitHub-Delivery: "])
+		) by GitHub
+		expect none is Rejected(StructuralMismatch(_))
+		expect noId is Rejected(StructuralMismatch(_))
+		expect emptyId is Rejected(RefinementViolation(_))
 	}
 
 	// The page's HTML is checked in tests/hooks.bynk; over the wire, its `Raw`

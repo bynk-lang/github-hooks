@@ -421,9 +421,8 @@ case "a wait is whole days, and a time that doesn't parse is no wait" {
 case "a pull request's lock is recorded from its delivery, and kept when one doesn't say" {
 	let _ <- api.POST(
 		"/github",
-		RequestHeaders.of(["X-GitHub-Event: pull_request", "X-GitHub-Delivery: lock-1"]),
 		Bytes.fromUtf8(mergedPull.replace("\"locked\": false", "\"locked\": true"))
-	) by GitHub
+	) by GitHub(GitHubEnvelope { event: "pull_request", delivery: "lock-1" })
 	let locked <- Deliveries.first("SELECT locked FROM pull_requests", [])
 	expect locked == Ok(Some("{\"locked\":1}"))
 }

@@ -329,8 +329,11 @@ fn labelledPull(action: String, updated: String, labels: String) -> Bytes {
 		.replace("\"updated_at\": \"2026-11-05T08:10:14Z\"", "\"updated_at\": \"\(updated)\""))
 }
 
-fn delivery(id: String) -> RequestHeaders {
-	RequestHeaders.of(["X-GitHub-Event: pull_request", "X-GitHub-Delivery: \(id)"])
+fn delivery(id: HeaderText) -> GitHubEnvelope {
+	GitHubEnvelope {
+		event: "pull_request",
+		delivery: id,
+	}
 }
 
 type PullLabelRow = {
@@ -342,21 +345,19 @@ const LABELS_OF_25: String = "FROM pull_request_labels WHERE number = 25 ORDER B
 case "a pull request's labels are recorded, and replaced by a newer delivery" {
 	let first <- api.POST(
 		"/github",
-		delivery("l-1"),
 		labelledPull(
 			"labeled",
 			"2026-11-05T08:00:00Z",
 			"[{\"name\": \"enhancement\"}, {\"name\": \"ci\"}]"
 		)
-	) by GitHub
+	) by GitHub(delivery("l-1"))
 	expect first is Accepted(_)
 	let before <- Deliveries.select[PullLabelRow](LABELS_OF_25, [])
 	expect before == Ok([PullLabelRow { label: "ci" }, PullLabelRow { label: "enhancement" }])
 	let second <- api.POST(
 		"/github",
-		delivery("l-2"),
 		labelledPull("unlabeled", "2026-11-05T08:05:00Z", "[{\"name\": \"ci\"}]")
-	) by GitHub
+	) by GitHub(delivery("l-2"))
 	expect second is Accepted(_)
 	let after <- Deliveries.select[PullLabelRow](LABELS_OF_25, [])
 	expect after == Ok([PullLabelRow { label: "ci" }])
@@ -365,15 +366,13 @@ case "a pull request's labels are recorded, and replaced by a newer delivery" {
 case "an older delivery doesn't replace newer labels" {
 	let newer <- api.POST(
 		"/github",
-		delivery("l-1"),
 		labelledPull("labeled", "2026-11-05T08:05:00Z", "[{\"name\": \"bug\"}]")
-	) by GitHub
+	) by GitHub(delivery("l-1"))
 	expect newer is Accepted(_)
 	let older <- api.POST(
 		"/github",
-		delivery("l-2"),
 		labelledPull("labeled", "2026-11-05T08:00:00Z", "[{\"name\": \"enhancement\"}]")
-	) by GitHub
+	) by GitHub(delivery("l-2"))
 	expect older is Accepted(_)
 	let labels <- Deliveries.select[PullLabelRow](LABELS_OF_25, [])
 	expect labels == Ok([PullLabelRow { label: "bug" }])
@@ -382,15 +381,13 @@ case "an older delivery doesn't replace newer labels" {
 case "the last label taken off leaves none" {
 	let on <- api.POST(
 		"/github",
-		delivery("l-1"),
 		labelledPull("labeled", "2026-11-05T08:00:00Z", "[{\"name\": \"bug\"}]")
-	) by GitHub
+	) by GitHub(delivery("l-1"))
 	expect on is Accepted(_)
 	let off <- api.POST(
 		"/github",
-		delivery("l-2"),
 		labelledPull("unlabeled", "2026-11-05T08:05:00Z", "[]")
-	) by GitHub
+	) by GitHub(delivery("l-2"))
 	expect off is Accepted(_)
 	let labels <- Deliveries.select[PullLabelRow](LABELS_OF_25, [])
 	expect labels == Ok([])

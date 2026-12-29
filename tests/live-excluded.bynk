@@ -11,9 +11,8 @@ fixture completedRun = "fixtures/github/workflow_run.completed.json"
 case "an excluded repository's run is pushed to the maintainers' board only" {
 	let _ <- api.POST(
 		"/github",
-		RequestHeaders.of(["X-GitHub-Event: workflow_run", "X-GitHub-Delivery: ex-1"]),
 		Bytes.fromUtf8(completedRun)
-	) by GitHub
+	) by GitHub(GitHubEnvelope { event: "workflow_run", delivery: "ex-1" })
 	expect LiveFeed.publish never called
 	expect LiveFeed.publishMaintainers called once with e.repo == "bynk-lang/github-hooks"
 }

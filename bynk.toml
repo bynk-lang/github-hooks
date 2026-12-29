@@ -12,6 +12,7 @@ include = ["src", "tests"]
 # rate-limited per address with `bynk.cloudflare.RateLimit`, and cached at
 # Cloudflare's edge, purged on each change, with `bynk.cloudflare.EdgeCache`:
 # both also experimental. Pull request reviews are queued with
-# `bynk.cloudflare.Queue`, experimental too.
+# `bynk.cloudflare.Queue`, experimental too. The webhook's headers are named on
+# its actor with `envelope`, which is `bynk.actor.envelope`.
 [unstable]
-allow = ["bynk.crypto", "bynk.cloudflare.RateLimit", "bynk.cloudflare.RateLimit.allow", "bynk.cloudflare.EdgeCache", "bynk.cloudflare.EdgeCache.purge", "bynk.cloudflare.Queue"]
+allow = ["bynk.actor.envelope", "bynk.crypto", "bynk.cloudflare.RateLimit", "bynk.cloudflare.RateLimit.allow", "bynk.cloudflare.EdgeCache", "bynk.cloudflare.EdgeCache.purge", "bynk.cloudflare.Queue"]

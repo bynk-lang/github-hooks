@@ -6,6 +6,15 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `GitHub` actor names the two headers every delivery carries, so the
+  handler no longer reads them by hand (bynk-lang/bynk#918). A signed delivery
+  without one, or with an empty one, is still a `400`, now refused before the
+  handler runs, with a JSON body that names the header.
+- Built with Bynk v1.3.0, up from v1.2.0: the first release with the actor's
+  `envelope` clause.
+
 ## [0.8.11] - 2026-12-24
 
 ### Changed
