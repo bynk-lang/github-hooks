@@ -6,14 +6,16 @@ All notable changes to github-hooks. The format follows
 
 ## [Unreleased]
 
+## [0.8.12] - 2026-12-29
+
 ### Changed
 
 - The `GitHub` actor names the two headers every delivery carries, so the
   handler no longer reads them by hand (bynk-lang/bynk#918). A signed delivery
   without one, or with an empty one, is still a `400`, now refused before the
   handler runs, with a JSON body that names the header.
-- Built with Bynk v1.3.0, up from v1.2.0: the first release with the actor's
-  `envelope` clause.
+- Built with Bynk v1.3.0, up from v1.0.0. It is the first release with the
+  actor's `envelope` clause.
 
 ## [0.8.11] - 2026-12-24
 
@@ -1033,7 +1035,8 @@ App.
   pinned, checksum-verified Bynk release (v0.492.1).
 - `docs/github-app.md`: registering, permissioning and installing the App.
 
-[Unreleased]: https://github.com/bynk-lang/github-hooks/compare/v0.8.11...HEAD
+[Unreleased]: https://github.com/bynk-lang/github-hooks/compare/v0.8.12...HEAD
+[0.8.12]: https://github.com/bynk-lang/github-hooks/compare/v0.8.11...v0.8.12
 [0.8.11]: https://github.com/bynk-lang/github-hooks/compare/v0.8.10...v0.8.11
 [0.8.10]: https://github.com/bynk-lang/github-hooks/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/bynk-lang/github-hooks/compare/v0.8.8...v0.8.9
