@@ -46,7 +46,7 @@ jobs:
     name: Canary
     needs: smoke
     if: ${{ !cancelled() }}
-    uses: bynk-lang/.github/.github/workflows/canary.yml@7de37e51e4b74a274c6dab416850e7737e09739a # 7de37e5
+    uses: bynk-lang/.github/.github/workflows/canary.yml@fa4a4d5556fbfa9d9432760bf9de6231636cb8d4 # 7de37e5
     with:
       version: ${{ github.event.client_payload.version || inputs.version || 'latest' }}
       upstream-result: ${{ needs.smoke.result }}
